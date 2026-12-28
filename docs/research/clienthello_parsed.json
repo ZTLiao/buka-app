@@ -1,0 +1,1560 @@
+[
+  {
+    "record_version": "0x0303",
+    "supported_versions": [],
+    "sni": "report.mumu.nie.netease.com",
+    "ciphers": [
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc00a TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+      "0xc009 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0023 session_ticket",
+      "0010 application_layer_protocol_negotiation",
+      "0005 status_request",
+      "000d signature_algorithms",
+      "0015 padding"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [
+      "h2",
+      "spdy/3.1",
+      "http/1.1"
+    ],
+    "key_share_groups": [],
+    "grease_present": false,
+    "ja3": "b368d470d19e7f595347dc17f4ef772e",
+    "ja3_string": "771,49195,49199,49162,49161,49171,49172,156,47,53,0,23,65281,10,11,35,16,5,13,21,29,23,24,0",
+    "ja4": "7197aa62c242",
+    "ja4_raw": "t12d0910h2_002f,0035,009c,c009,c00a,c013,c014,c02b,c02f_0005,000a,000b,000d,0015,0017,0023,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "1603010200010001fc0303fc83afcaf9162b0f9c00612f76f0d55c6083d618c123dca51fc8a4fac07cfe04204c0594f4d5a47b9531bbaa9dfd11e1ebdf8df380efe898a66240cde524a925b70012c02bc02fc00ac009c013c014009c002f0035010001a100000020001e00001b7265706f72742e6d756d752e6e69652e6e6574656173652e636f6d00170000ff01000100000a00080006001d00170018000b00020100002300e08effcbf387906b5d75fb1a5a1d1ba8b2a007d9c0b87d4807983d7fa23fd377d618605dcf9f1dd3ba977cb184d08a42b1b5c175694cce60cb7f5482a0b910b8073a98e7f90d7812b3ebdbfa7135294f650d26d2e1dbe540d2f3b92aa1a2eb46cbd4fc3c6855281f108a51b14ca2df8d74de382d407c6584b70ca63019a5cd585e74e513d2d9ff7d9e9db96ce39d8087261bf5a8a3005b02c039a57d07e16a6b9b4c07b9f42bd7a04b8b62563c396f1793cca7de687488299e4f79210d410a9477743bdb110c7b268993dd1cf88070adfe4d2474608b3eeb800902a9625cf1974200100017001502683208737064792f332e3108687474702f312e31000500050100000000000d001400120403080404010503080505010806060102010015003e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "capture_index": 0,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [
+      "0x0304",
+      "0x0303"
+    ],
+    "sni": "cnlogs.umeng.com",
+    "ciphers": [
+      "0x1301 TLS_AES_128_GCM_SHA256",
+      "0x1302 TLS_AES_256_GCM_SHA384",
+      "0x1303 TLS_CHACHA20_POLY1305_SHA256",
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02c TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+      "0xcca9 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc030 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+      "0xcca8 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc009 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+      "0xc00a TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x009d TLS_RSA_WITH_AES_256_GCM_SHA384",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0023 session_ticket",
+      "0010 application_layer_protocol_negotiation",
+      "0005 status_request",
+      "000d signature_algorithms",
+      "0033 key_share",
+      "002d psk_key_exchange_modes",
+      "002b supported_versions",
+      "0015 padding"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [
+      "http/1.1"
+    ],
+    "key_share_groups": [
+      "0x001d x25519"
+    ],
+    "grease_present": false,
+    "ja3": "a2adcedde99c8c2060a008799a672b11",
+    "ja3_string": "771,4865,4866,4867,49195,49196,52393,49199,49200,52392,49161,49162,49171,49172,156,157,47,53,0,23,65281,10,11,35,16,5,13,51,45,43,21,29,23,24,0",
+    "ja4": "6b9d9bad6088",
+    "ja4_raw": "t13d1713h1_002f,0035,009c,009d,1301,1302,1303,c009,c00a,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0015,0017,0023,002b,002d,0033,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "1603010200010001fc03030e3e146467cbb0ddafdc6513f4a3b039e75248d8f7f2d7bfadcc15852455a0f82077c6aeed88b5eb77e7d5a48b2257d3eff90d6ad817dbe1b6bf04fb950e85adef0022130113021303c02bc02ccca9c02fc030cca8c009c00ac013c014009c009d002f003501000191000000150013000010636e6c6f67732e756d656e672e636f6d00170000ff01000100000a00080006001d00170018000b00020100002300000010000b000908687474702f312e31000500050100000000000d00140012040308040401050308050501080606010201003300260024001d00200a1a0e90bf606f939b3f0f606ed81823a146f710ecddbfd47cec1069a88bec07002d00020101002b00050403040303001500ec0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "capture_index": 1,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [
+      "0x0304",
+      "0x0303",
+      "0x0302",
+      "0x0301"
+    ],
+    "sni": "utoken.umeng.com",
+    "ciphers": [
+      "0x1301 TLS_AES_128_GCM_SHA256",
+      "0x1302 TLS_AES_256_GCM_SHA384",
+      "0x1303 TLS_CHACHA20_POLY1305_SHA256",
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02c TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+      "0xcca9 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc030 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+      "0xcca8 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc009 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+      "0xc00a TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x009d TLS_RSA_WITH_AES_256_GCM_SHA384",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0023 session_ticket",
+      "0010 application_layer_protocol_negotiation",
+      "0005 status_request",
+      "000d signature_algorithms",
+      "0033 key_share",
+      "002d psk_key_exchange_modes",
+      "002b supported_versions",
+      "0015 padding"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [
+      "http/1.1"
+    ],
+    "key_share_groups": [
+      "0x001d x25519"
+    ],
+    "grease_present": false,
+    "ja3": "a2adcedde99c8c2060a008799a672b11",
+    "ja3_string": "771,4865,4866,4867,49195,49196,52393,49199,49200,52392,49161,49162,49171,49172,156,157,47,53,0,23,65281,10,11,35,16,5,13,51,45,43,21,29,23,24,0",
+    "ja4": "6b9d9bad6088",
+    "ja4_raw": "t13d1713h1_002f,0035,009c,009d,1301,1302,1303,c009,c00a,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0015,0017,0023,002b,002d,0033,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "1603010200010001fc03038bc6c7ee040e20ada4d751f83820f233b3988fdad1be6b472570652690d0e95e209ffe40bab7ada2d2e8d389816a370fe1b26da99b6ad1f179d9750086985508640022130113021303c02bc02ccca9c02fc030cca8c009c00ac013c014009c009d002f00350100019100000015001300001075746f6b656e2e756d656e672e636f6d00170000ff01000100000a00080006001d00170018000b00020100002300000010000b000908687474702f312e31000500050100000000000d00140012040308040401050308050501080606010201003300260024001d00202292cff8a9f21b9c8a407a92299beaaa942da1cd38681012a612df0bc4ee4505002d00020101002b0009080304030303020301001500e800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "capture_index": 2,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [],
+    "sni": "api.mumu.nie.netease.com",
+    "ciphers": [
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc00a TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+      "0xc009 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0023 session_ticket",
+      "0010 application_layer_protocol_negotiation",
+      "0005 status_request",
+      "000d signature_algorithms",
+      "0015 padding"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [
+      "h2",
+      "spdy/3.1",
+      "http/1.1"
+    ],
+    "key_share_groups": [],
+    "grease_present": false,
+    "ja3": "b368d470d19e7f595347dc17f4ef772e",
+    "ja3_string": "771,49195,49199,49162,49161,49171,49172,156,47,53,0,23,65281,10,11,35,16,5,13,21,29,23,24,0",
+    "ja4": "7197aa62c242",
+    "ja4_raw": "t12d0910h2_002f,0035,009c,c009,c00a,c013,c014,c02b,c02f_0005,000a,000b,000d,0015,0017,0023,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "1603010200010001fc030308264b6b512dba750c142337d3d02aa0c6a816e6c938d8f6ff527751d586920620758da582f8b78bcfd9a75d8dffe7040566bc09eac90f56e561fe87303a116f660012c02bc02fc00ac009c013c014009c002f0035010001a10000001d001b0000186170692e6d756d752e6e69652e6e6574656173652e636f6d00170000ff01000100000a00080006001d00170018000b00020100002300e08effcbf387906b5d75fb1a5a1d1ba8b23c4c5f820e88d20bc123ec93c7ec8a99641327d7427c663310ec6f8f4196f0c8f49c467e3b08b2dd6906653a9bed476e9ab8f2eca72cce75edba3914011a547627858b55fa8dca89aa1ef4cf9a238afc06d7bcf1223e5a49676ce2d037c5154caaf09419f469d16f3d47674dc46ff294dfdfa7f4d75b6f69cb4b8e0cfc57f2a22a1f3529da794509e3a1c2939d4574937132239b74d732876ac736aa8b4f2668fa1a5e80a0124e6324ac9264ee56d26afb50d6d96553f6528d0fcd0beb8b3dd0fb77f086386eca512283577be232464c00100017001502683208737064792f332e3108687474702f312e31000500050100000000000d00140012040308040401050308050501080606010201001500410000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "capture_index": 3,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [
+      "0x0304",
+      "0x0303",
+      "0x0302",
+      "0x0301"
+    ],
+    "sni": "tracker.yfanads.com",
+    "ciphers": [
+      "0x1301 TLS_AES_128_GCM_SHA256",
+      "0x1302 TLS_AES_256_GCM_SHA384",
+      "0x1303 TLS_CHACHA20_POLY1305_SHA256",
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02c TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+      "0xcca9 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc030 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+      "0xcca8 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc009 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+      "0xc00a TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x009d TLS_RSA_WITH_AES_256_GCM_SHA384",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0023 session_ticket",
+      "0010 application_layer_protocol_negotiation",
+      "0005 status_request",
+      "000d signature_algorithms",
+      "0033 key_share",
+      "002d psk_key_exchange_modes",
+      "002b supported_versions",
+      "0015 padding"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [
+      "http/1.1"
+    ],
+    "key_share_groups": [
+      "0x001d x25519"
+    ],
+    "grease_present": false,
+    "ja3": "a2adcedde99c8c2060a008799a672b11",
+    "ja3_string": "771,4865,4866,4867,49195,49196,52393,49199,49200,52392,49161,49162,49171,49172,156,157,47,53,0,23,65281,10,11,35,16,5,13,51,45,43,21,29,23,24,0",
+    "ja4": "6b9d9bad6088",
+    "ja4_raw": "t13d1713h1_002f,0035,009c,009d,1301,1302,1303,c009,c00a,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0015,0017,0023,002b,002d,0033,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "1603010200010001fc030301d35bf835a7c04909e36dfd38e11bd237a2f3edd0fa87124a3fd24991e9c67320da9faf81cae8934a4ce23a85d1e72ade54cb990b2a13a3e8699078745c5f0cbe0022130113021303c02bc02ccca9c02fc030cca8c009c00ac013c014009c009d002f003501000191000000180016000013747261636b65722e7966616e6164732e636f6d00170000ff01000100000a00080006001d00170018000b00020100002300000010000b000908687474702f312e31000500050100000000000d00140012040308040401050308050501080606010201003300260024001d002021ebd24b365738ff56da3ae18675bfe278270149bc8aa6dae9dcf8a91b196b08002d00020101002b0009080304030303020301001500e500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "capture_index": 4,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [
+      "0x0304",
+      "0x0303",
+      "0x0302",
+      "0x0301"
+    ],
+    "sni": "cpro.baidustatic.com",
+    "ciphers": [
+      "0x1301 TLS_AES_128_GCM_SHA256",
+      "0x1302 TLS_AES_256_GCM_SHA384",
+      "0x1303 TLS_CHACHA20_POLY1305_SHA256",
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02c TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+      "0xcca9 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc030 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+      "0xcca8 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc009 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+      "0xc00a TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x009d TLS_RSA_WITH_AES_256_GCM_SHA384",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0023 session_ticket",
+      "0010 application_layer_protocol_negotiation",
+      "0005 status_request",
+      "000d signature_algorithms",
+      "0033 key_share",
+      "002d psk_key_exchange_modes",
+      "002b supported_versions",
+      "0015 padding"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [
+      "http/1.1"
+    ],
+    "key_share_groups": [
+      "0x001d x25519"
+    ],
+    "grease_present": false,
+    "ja3": "a2adcedde99c8c2060a008799a672b11",
+    "ja3_string": "771,4865,4866,4867,49195,49196,52393,49199,49200,52392,49161,49162,49171,49172,156,157,47,53,0,23,65281,10,11,35,16,5,13,51,45,43,21,29,23,24,0",
+    "ja4": "6b9d9bad6088",
+    "ja4_raw": "t13d1713h1_002f,0035,009c,009d,1301,1302,1303,c009,c00a,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0015,0017,0023,002b,002d,0033,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "1603010200010001fc030320297fd490e88a6d00de52fe8b0e16bc7cf40c0de486f079d1dd8da95105cbdc204e20f72e85ead8add47163af50ccab8167ee9adbada8c70fd5fb5c651103ed130022130113021303c02bc02ccca9c02fc030cca8c009c00ac013c014009c009d002f0035010001910000001900170000146370726f2e62616964757374617469632e636f6d00170000ff01000100000a00080006001d00170018000b00020100002300000010000b000908687474702f312e31000500050100000000000d00140012040308040401050308050501080606010201003300260024001d0020e30f95c0ce93273b88f86f29809ce17ab36e8639701e4b7db6caaca3b3579568002d00020101002b0009080304030303020301001500e4000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "capture_index": 5,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [
+      "0x0304",
+      "0x0303",
+      "0x0302",
+      "0x0301"
+    ],
+    "sni": "cpro.baidustatic.com",
+    "ciphers": [
+      "0x1301 TLS_AES_128_GCM_SHA256",
+      "0x1302 TLS_AES_256_GCM_SHA384",
+      "0x1303 TLS_CHACHA20_POLY1305_SHA256",
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02c TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+      "0xcca9 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc030 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+      "0xcca8 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc009 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+      "0xc00a TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x009d TLS_RSA_WITH_AES_256_GCM_SHA384",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0023 session_ticket",
+      "0010 application_layer_protocol_negotiation",
+      "0005 status_request",
+      "000d signature_algorithms",
+      "0033 key_share",
+      "002d psk_key_exchange_modes",
+      "002b supported_versions",
+      "0015 padding"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [
+      "http/1.1"
+    ],
+    "key_share_groups": [
+      "0x001d x25519"
+    ],
+    "grease_present": false,
+    "ja3": "a2adcedde99c8c2060a008799a672b11",
+    "ja3_string": "771,4865,4866,4867,49195,49196,52393,49199,49200,52392,49161,49162,49171,49172,156,157,47,53,0,23,65281,10,11,35,16,5,13,51,45,43,21,29,23,24,0",
+    "ja4": "6b9d9bad6088",
+    "ja4_raw": "t13d1713h1_002f,0035,009c,009d,1301,1302,1303,c009,c00a,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0015,0017,0023,002b,002d,0033,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "1603010200010001fc0303690734718aff4128cecd97c6c2cc83f11ab5f72cc5c2067d850890e696a6283420bd4de3a827a5e8531a493c4f1f827571be7cb28198bae45e691ea28676e8a2a20022130113021303c02bc02ccca9c02fc030cca8c009c00ac013c014009c009d002f0035010001910000001900170000146370726f2e62616964757374617469632e636f6d00170000ff01000100000a00080006001d00170018000b00020100002300000010000b000908687474702f312e31000500050100000000000d00140012040308040401050308050501080606010201003300260024001d0020723424c869604470004c4e3af4bf257c9229959f8959cd858835e5a8e3277360002d00020101002b0009080304030303020301001500e4000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "capture_index": 6,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [
+      "0x0304",
+      "0x0303",
+      "0x0302",
+      "0x0301"
+    ],
+    "sni": "api.yfanads.com",
+    "ciphers": [
+      "0x1301 TLS_AES_128_GCM_SHA256",
+      "0x1302 TLS_AES_256_GCM_SHA384",
+      "0x1303 TLS_CHACHA20_POLY1305_SHA256",
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02c TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+      "0xcca9 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc030 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+      "0xcca8 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc009 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+      "0xc00a TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x009d TLS_RSA_WITH_AES_256_GCM_SHA384",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0023 session_ticket",
+      "0010 application_layer_protocol_negotiation",
+      "0005 status_request",
+      "000d signature_algorithms",
+      "0033 key_share",
+      "002d psk_key_exchange_modes",
+      "002b supported_versions",
+      "0015 padding"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [
+      "http/1.1"
+    ],
+    "key_share_groups": [
+      "0x001d x25519"
+    ],
+    "grease_present": false,
+    "ja3": "a2adcedde99c8c2060a008799a672b11",
+    "ja3_string": "771,4865,4866,4867,49195,49196,52393,49199,49200,52392,49161,49162,49171,49172,156,157,47,53,0,23,65281,10,11,35,16,5,13,51,45,43,21,29,23,24,0",
+    "ja4": "6b9d9bad6088",
+    "ja4_raw": "t13d1713h1_002f,0035,009c,009d,1301,1302,1303,c009,c00a,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0015,0017,0023,002b,002d,0033,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "1603010200010001fc03030f7b3d58ae5c48529bd38e688d527c1192cb6e0a08edc79fdbadb4d028e47ffa20eb3f89479c668fff34fa263a505863b3d2620a0f519fa818c80d73d6d80bce7c0022130113021303c02bc02ccca9c02fc030cca8c009c00ac013c014009c009d002f00350100019100000014001200000f6170692e7966616e6164732e636f6d00170000ff01000100000a00080006001d00170018000b00020100002300000010000b000908687474702f312e31000500050100000000000d00140012040308040401050308050501080606010201003300260024001d00205964ee242aa7aa480e8856edfc0fee300b51ff5205b6c24278081050988ce31b002d00020101002b0009080304030303020301001500e90000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "capture_index": 7,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [
+      "0x0304",
+      "0x0303"
+    ],
+    "sni": "api.copy202602.com",
+    "ciphers": [
+      "0x1303 TLS_CHACHA20_POLY1305_SHA256",
+      "0x1301 TLS_AES_128_GCM_SHA256",
+      "0x1302 TLS_AES_256_GCM_SHA384",
+      "0xcca9 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xcca8 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc02c TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+      "0xc030 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+      "0xc009 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc00a TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x009d TLS_RSA_WITH_AES_256_GCM_SHA384",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA",
+      "0x000a TLS_RSA_WITH_3DES_EDE_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0023 session_ticket",
+      "000d signature_algorithms",
+      "0033 key_share",
+      "002d psk_key_exchange_modes",
+      "002b supported_versions"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [],
+    "key_share_groups": [
+      "0x001d x25519"
+    ],
+    "grease_present": false,
+    "ja3": "6c28233ab3c693141413b35001c4f38d",
+    "ja3_string": "771,4867,4865,4866,52393,52392,49195,49199,49196,49200,49161,49171,49162,49172,156,157,47,53,10,0,23,65281,10,11,35,13,51,45,43,29,23,24,0",
+    "ja4": "3731cbfe74ca",
+    "ja4_raw": "t13d181000_000a,002f,0035,009c,009d,1301,1302,1303,c009,c00a,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_000a,000b,000d,0017,0023,002b,002d,0033,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "16030100fc010000f803034671f24707bb6cc6a4540a65037db2ea6303e99b12ce2b392618cbe067e8f33520eb5f79fdca01358320b20fe33898b9227c2368bcaa2df4c9ce0101b092b395230024130313011302cca9cca8c02bc02fc02cc030c009c013c00ac014009c009d002f0035000a0100008b0000001700150000126170692e636f70793230323630322e636f6d00170000ff01000100000a00080006001d00170018000b0002010000230000000d00140012040308040401050308050501080606010201003300260024001d00204c18b899b8a97f7a41e439faa65fe479ae3fad1f9a96585c564d1fe3b0634011002d00020101002b00050403040303",
+    "capture_index": 8,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [
+      "0x0304",
+      "0x0303",
+      "0x0302",
+      "0x0301"
+    ],
+    "sni": "p2-lm.adkwai.com",
+    "ciphers": [
+      "0x1301 TLS_AES_128_GCM_SHA256",
+      "0x1302 TLS_AES_256_GCM_SHA384",
+      "0x1303 TLS_CHACHA20_POLY1305_SHA256",
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02c TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+      "0xcca9 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc030 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+      "0xcca8 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc009 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+      "0xc00a TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x009d TLS_RSA_WITH_AES_256_GCM_SHA384",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0023 session_ticket",
+      "0010 application_layer_protocol_negotiation",
+      "0005 status_request",
+      "000d signature_algorithms",
+      "0033 key_share",
+      "002d psk_key_exchange_modes",
+      "002b supported_versions",
+      "0015 padding"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [
+      "http/1.1"
+    ],
+    "key_share_groups": [
+      "0x001d x25519"
+    ],
+    "grease_present": false,
+    "ja3": "a2adcedde99c8c2060a008799a672b11",
+    "ja3_string": "771,4865,4866,4867,49195,49196,52393,49199,49200,52392,49161,49162,49171,49172,156,157,47,53,0,23,65281,10,11,35,16,5,13,51,45,43,21,29,23,24,0",
+    "ja4": "6b9d9bad6088",
+    "ja4_raw": "t13d1713h1_002f,0035,009c,009d,1301,1302,1303,c009,c00a,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0015,0017,0023,002b,002d,0033,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "1603010200010001fc0303a9d45dd16db6f0a1237a677ab02949ad0490328a3ab1fde32d30fe9904e214172077dcf12755ea782155fdbcc6e2179ae1413446ed40a7a6a37053999d5ea5bbbc0022130113021303c02bc02ccca9c02fc030cca8c009c00ac013c014009c009d002f00350100019100000015001300001070322d6c6d2e61646b7761692e636f6d00170000ff01000100000a00080006001d00170018000b00020100002300000010000b000908687474702f312e31000500050100000000000d00140012040308040401050308050501080606010201003300260024001d00205f101f56139473f7c60a4a3952ddfe4db4bad7376a90c210242a50867ec0c37f002d00020101002b0009080304030303020301001500e800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "capture_index": 9,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [
+      "0x0304",
+      "0x0303",
+      "0x0302",
+      "0x0301"
+    ],
+    "sni": "open.e.kuaishou.com",
+    "ciphers": [
+      "0x1301 TLS_AES_128_GCM_SHA256",
+      "0x1302 TLS_AES_256_GCM_SHA384",
+      "0x1303 TLS_CHACHA20_POLY1305_SHA256",
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02c TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+      "0xcca9 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc030 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+      "0xcca8 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x009d TLS_RSA_WITH_AES_256_GCM_SHA384",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0005 status_request",
+      "000d signature_algorithms",
+      "0033 key_share",
+      "002d psk_key_exchange_modes",
+      "002b supported_versions",
+      "0015 padding"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [],
+    "key_share_groups": [
+      "0x001d x25519"
+    ],
+    "grease_present": false,
+    "ja3": "bb43a9c9aee59e7df4cbb22774cde576",
+    "ja3_string": "771,4865,4866,4867,49195,49196,52393,49199,49200,52392,49171,49172,156,157,47,53,0,23,65281,10,11,5,13,51,45,43,21,29,23,24,0",
+    "ja4": "d706fa489c69",
+    "ja4_raw": "t13d151100_002f,0035,009c,009d,1301,1302,1303,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0015,0017,002b,002d,0033,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "1603010200010001fc030345cd708fe7fb894b075478cbb6a9a1cd6ba76bc27202818a6ad52ec4d39d9a4220354dec2e5f1e97fc7434965daf3d9ae231a3137ef27e3e8b56eeb6f908fa8949001e130113021303c02bc02ccca9c02fc030cca8c013c014009c009d002f0035010001950000001800160000136f70656e2e652e6b75616973686f752e636f6d00170000ff01000100000a00080006001d00170018000b00020100000500050100000000000d00140012040308040401050308050501080606010201003300260024001d0020e182a78658fd503d4b36188fc1cba76be18c25d3de5de25bd7c051fc126e4871002d00020101002b0009080304030303020301001500fc000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "capture_index": 10,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [
+      "0x0304",
+      "0x0303",
+      "0x0302",
+      "0x0301"
+    ],
+    "sni": "p2-lm.adkwai.com",
+    "ciphers": [
+      "0x1301 TLS_AES_128_GCM_SHA256",
+      "0x1302 TLS_AES_256_GCM_SHA384",
+      "0x1303 TLS_CHACHA20_POLY1305_SHA256",
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02c TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+      "0xcca9 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc030 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+      "0xcca8 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc009 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+      "0xc00a TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x009d TLS_RSA_WITH_AES_256_GCM_SHA384",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0023 session_ticket",
+      "0010 application_layer_protocol_negotiation",
+      "0005 status_request",
+      "000d signature_algorithms",
+      "0033 key_share",
+      "002d psk_key_exchange_modes",
+      "002b supported_versions",
+      "0015 padding"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [
+      "http/1.1"
+    ],
+    "key_share_groups": [
+      "0x001d x25519"
+    ],
+    "grease_present": false,
+    "ja3": "a2adcedde99c8c2060a008799a672b11",
+    "ja3_string": "771,4865,4866,4867,49195,49196,52393,49199,49200,52392,49161,49162,49171,49172,156,157,47,53,0,23,65281,10,11,35,16,5,13,51,45,43,21,29,23,24,0",
+    "ja4": "6b9d9bad6088",
+    "ja4_raw": "t13d1713h1_002f,0035,009c,009d,1301,1302,1303,c009,c00a,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0015,0017,0023,002b,002d,0033,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "1603010200010001fc030377eb2715337b68b8966508c342c1dd2d8952116fcfeb5808775dcdf05a439b77209754692f50df04cc233ed97796f873f81ae44db3e305b3b77cf5aed2b5344f9c0022130113021303c02bc02ccca9c02fc030cca8c009c00ac013c014009c009d002f00350100019100000015001300001070322d6c6d2e61646b7761692e636f6d00170000ff01000100000a00080006001d00170018000b00020100002300000010000b000908687474702f312e31000500050100000000000d00140012040308040401050308050501080606010201003300260024001d002033b5408336bf28589271034732391afff9f88974c89ebbf3eaff49355f089338002d00020101002b0009080304030303020301001500e800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "capture_index": 11,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [
+      "0x0304",
+      "0x0303",
+      "0x0302",
+      "0x0301"
+    ],
+    "sni": "open.e.kuaishou.com",
+    "ciphers": [
+      "0x1301 TLS_AES_128_GCM_SHA256",
+      "0x1302 TLS_AES_256_GCM_SHA384",
+      "0x1303 TLS_CHACHA20_POLY1305_SHA256",
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02c TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+      "0xcca9 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc030 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+      "0xcca8 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x009d TLS_RSA_WITH_AES_256_GCM_SHA384",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0005 status_request",
+      "000d signature_algorithms",
+      "0033 key_share",
+      "002d psk_key_exchange_modes",
+      "002b supported_versions",
+      "0015 padding"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [],
+    "key_share_groups": [
+      "0x001d x25519"
+    ],
+    "grease_present": false,
+    "ja3": "bb43a9c9aee59e7df4cbb22774cde576",
+    "ja3_string": "771,4865,4866,4867,49195,49196,52393,49199,49200,52392,49171,49172,156,157,47,53,0,23,65281,10,11,5,13,51,45,43,21,29,23,24,0",
+    "ja4": "d706fa489c69",
+    "ja4_raw": "t13d151100_002f,0035,009c,009d,1301,1302,1303,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0015,0017,002b,002d,0033,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "1603010200010001fc03038ba9a7aed3214b7dfba317faf2472df087f7b305a853debe9fa8823f3f077ccd20d43a2882228f589df84b220db31aae0c28ece7589a62760222df3435a109d053001e130113021303c02bc02ccca9c02fc030cca8c013c014009c009d002f0035010001950000001800160000136f70656e2e652e6b75616973686f752e636f6d00170000ff01000100000a00080006001d00170018000b00020100000500050100000000000d00140012040308040401050308050501080606010201003300260024001d00202942a45795c53b9a5f2e0af3acc55d95f4e915ff0b1619d667714ff461bb2b2e002d00020101002b0009080304030303020301001500fc000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "capture_index": 12,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [
+      "0x0304",
+      "0x0303",
+      "0x0302",
+      "0x0301"
+    ],
+    "sni": "w1.kskwai.com",
+    "ciphers": [
+      "0x1301 TLS_AES_128_GCM_SHA256",
+      "0x1302 TLS_AES_256_GCM_SHA384",
+      "0x1303 TLS_CHACHA20_POLY1305_SHA256",
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02c TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+      "0xcca9 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc030 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+      "0xcca8 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc009 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+      "0xc00a TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x009d TLS_RSA_WITH_AES_256_GCM_SHA384",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0023 session_ticket",
+      "0010 application_layer_protocol_negotiation",
+      "0005 status_request",
+      "000d signature_algorithms",
+      "0033 key_share",
+      "002d psk_key_exchange_modes",
+      "002b supported_versions",
+      "0015 padding"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [
+      "http/1.1"
+    ],
+    "key_share_groups": [
+      "0x001d x25519"
+    ],
+    "grease_present": false,
+    "ja3": "a2adcedde99c8c2060a008799a672b11",
+    "ja3_string": "771,4865,4866,4867,49195,49196,52393,49199,49200,52392,49161,49162,49171,49172,156,157,47,53,0,23,65281,10,11,35,16,5,13,51,45,43,21,29,23,24,0",
+    "ja4": "6b9d9bad6088",
+    "ja4_raw": "t13d1713h1_002f,0035,009c,009d,1301,1302,1303,c009,c00a,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0015,0017,0023,002b,002d,0033,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "1603010200010001fc030377d033976b8042e7f1fbbc0f7c9c30083104601a5e361ee4f1a4e0feb78a9629200112306d055ee7186ab2e99cebcc802ed6aa3977c8b0dfd31bb566a2e3877d300022130113021303c02bc02ccca9c02fc030cca8c009c00ac013c014009c009d002f00350100019100000012001000000d77312e6b736b7761692e636f6d00170000ff01000100000a00080006001d00170018000b00020100002300000010000b000908687474702f312e31000500050100000000000d00140012040308040401050308050501080606010201003300260024001d00202b6e6514468f665850bcd4cdacd34e81a1fd0f98a44cf927b73188b13aab2268002d00020101002b0009080304030303020301001500eb00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "capture_index": 13,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [
+      "0x0304",
+      "0x0303"
+    ],
+    "sni": "marketing.aiacgn.com",
+    "ciphers": [
+      "0x1303 TLS_CHACHA20_POLY1305_SHA256",
+      "0x1301 TLS_AES_128_GCM_SHA256",
+      "0x1302 TLS_AES_256_GCM_SHA384",
+      "0xcca9 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xcca8 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc02c TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+      "0xc030 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+      "0xc009 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc00a TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x009d TLS_RSA_WITH_AES_256_GCM_SHA384",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA",
+      "0x000a TLS_RSA_WITH_3DES_EDE_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0023 session_ticket",
+      "000d signature_algorithms",
+      "0033 key_share",
+      "002d psk_key_exchange_modes",
+      "002b supported_versions"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [],
+    "key_share_groups": [
+      "0x001d x25519"
+    ],
+    "grease_present": false,
+    "ja3": "6c28233ab3c693141413b35001c4f38d",
+    "ja3_string": "771,4867,4865,4866,52393,52392,49195,49199,49196,49200,49161,49171,49162,49172,156,157,47,53,10,0,23,65281,10,11,35,13,51,45,43,29,23,24,0",
+    "ja4": "3731cbfe74ca",
+    "ja4_raw": "t13d181000_000a,002f,0035,009c,009d,1301,1302,1303,c009,c00a,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_000a,000b,000d,0017,0023,002b,002d,0033,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "16030100fe010000fa03038d1a98c7c7a48e8ac730ef4dee443897a7885c72df2a04e3ca184f605974703c20060b0bbc40466f305fdadccfd140661c7975083e42ae963b18e5343053c549400024130313011302cca9cca8c02bc02fc02cc030c009c013c00ac014009c009d002f0035000a0100008d0000001900170000146d61726b6574696e672e61696163676e2e636f6d00170000ff01000100000a00080006001d00170018000b0002010000230000000d00140012040308040401050308050501080606010201003300260024001d0020fcd72f1882291f9cea7adbfd8852c893291165c3118886825f61be7bd36bb66e002d00020101002b00050403040303",
+    "capture_index": 14,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [
+      "0x0304",
+      "0x0303",
+      "0x0302",
+      "0x0301"
+    ],
+    "sni": "mobads.baidu.com",
+    "ciphers": [
+      "0x1301 TLS_AES_128_GCM_SHA256",
+      "0x1302 TLS_AES_256_GCM_SHA384",
+      "0x1303 TLS_CHACHA20_POLY1305_SHA256",
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02c TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+      "0xcca9 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc030 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+      "0xcca8 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc009 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+      "0xc00a TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x009d TLS_RSA_WITH_AES_256_GCM_SHA384",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0023 session_ticket",
+      "0010 application_layer_protocol_negotiation",
+      "0005 status_request",
+      "000d signature_algorithms",
+      "0033 key_share",
+      "002d psk_key_exchange_modes",
+      "002b supported_versions",
+      "0015 padding"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [
+      "http/1.1"
+    ],
+    "key_share_groups": [
+      "0x001d x25519"
+    ],
+    "grease_present": false,
+    "ja3": "a2adcedde99c8c2060a008799a672b11",
+    "ja3_string": "771,4865,4866,4867,49195,49196,52393,49199,49200,52392,49161,49162,49171,49172,156,157,47,53,0,23,65281,10,11,35,16,5,13,51,45,43,21,29,23,24,0",
+    "ja4": "6b9d9bad6088",
+    "ja4_raw": "t13d1713h1_002f,0035,009c,009d,1301,1302,1303,c009,c00a,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0015,0017,0023,002b,002d,0033,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "1603010200010001fc0303d159ffd1f6c5918a8b6ed7080b916b5cffac0f5bcfeae7d3a33f0295e0c436c22053f2a232272f5aa2db2fabff6b7bbe62730d588b18ba1e58bf5589dd095d40d60022130113021303c02bc02ccca9c02fc030cca8c009c00ac013c014009c009d002f0035010001910000001500130000106d6f626164732e62616964752e636f6d00170000ff01000100000a00080006001d00170018000b00020100002300000010000b000908687474702f312e31000500050100000000000d00140012040308040401050308050501080606010201003300260024001d00206b6333355e4c8aa13509b8cbd97ce6660074070c3a7ccda10e3d7b822038f85e002d00020101002b0009080304030303020301001500e800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "capture_index": 15,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [
+      "0x0304",
+      "0x0303"
+    ],
+    "sni": "cnlogs.umeng.com",
+    "ciphers": [
+      "0x1301 TLS_AES_128_GCM_SHA256",
+      "0x1302 TLS_AES_256_GCM_SHA384",
+      "0x1303 TLS_CHACHA20_POLY1305_SHA256",
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02c TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+      "0xcca9 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc030 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+      "0xcca8 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc009 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+      "0xc00a TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x009d TLS_RSA_WITH_AES_256_GCM_SHA384",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0023 session_ticket",
+      "0010 application_layer_protocol_negotiation",
+      "0005 status_request",
+      "000d signature_algorithms",
+      "0033 key_share",
+      "002d psk_key_exchange_modes",
+      "002b supported_versions",
+      "0015 padding"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [
+      "http/1.1"
+    ],
+    "key_share_groups": [
+      "0x001d x25519"
+    ],
+    "grease_present": false,
+    "ja3": "a2adcedde99c8c2060a008799a672b11",
+    "ja3_string": "771,4865,4866,4867,49195,49196,52393,49199,49200,52392,49161,49162,49171,49172,156,157,47,53,0,23,65281,10,11,35,16,5,13,51,45,43,21,29,23,24,0",
+    "ja4": "6b9d9bad6088",
+    "ja4_raw": "t13d1713h1_002f,0035,009c,009d,1301,1302,1303,c009,c00a,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0015,0017,0023,002b,002d,0033,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "1603010200010001fc0303d23bab140989d83afe3e2a4490f331f43038980d2c0866e440a31f25bafd5ec220f49ae12f8d1d88b12216e08644ac082eaacf639ba57bf9ff80b4162aa508e2740022130113021303c02bc02ccca9c02fc030cca8c009c00ac013c014009c009d002f003501000191000000150013000010636e6c6f67732e756d656e672e636f6d00170000ff01000100000a00080006001d00170018000b00020100002300d0b945f4dee79bd4c84fd7f65c58b73d93f3da9167502ed27f676336382ff25d31fd79f4c3cdc626a148db078237c9e3cd6fcdc355e2517fb43d200767569546af5f077c52d18b0ae9f4dcf31d2f33f2e21d1a996daf8365e9391675b0f36b9277764067c8550c001e10579cc52fdc64da3dab174ec4f15ad67e82bebbf14382b145b52836599b636b0585e0f7003112ecb60c02a9b7df56361445d268bf87992a29016cb29d80ec61d595c9929053e626bd1d83a09d59755bc17352612dd585fbe8133c33fa5e963c73d308dad6fb87700010000b000908687474702f312e31000500050100000000000d00140012040308040401050308050501080606010201003300260024001d00202178eb64fec25456898318d04a3ca4c4d4762ae2d057501b81e47de98aa40a49002d00020101002b000504030403030015001c00000000000000000000000000000000000000000000000000000000",
+    "capture_index": 16,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [
+      "0x0304",
+      "0x0303"
+    ],
+    "sni": "htls.umeng.com",
+    "ciphers": [
+      "0x1301 TLS_AES_128_GCM_SHA256",
+      "0x1302 TLS_AES_256_GCM_SHA384",
+      "0x1303 TLS_CHACHA20_POLY1305_SHA256",
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02c TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+      "0xcca9 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc030 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+      "0xcca8 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc009 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+      "0xc00a TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x009d TLS_RSA_WITH_AES_256_GCM_SHA384",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0023 session_ticket",
+      "0010 application_layer_protocol_negotiation",
+      "0005 status_request",
+      "000d signature_algorithms",
+      "0033 key_share",
+      "002d psk_key_exchange_modes",
+      "002b supported_versions",
+      "0015 padding"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [
+      "http/1.1"
+    ],
+    "key_share_groups": [
+      "0x001d x25519"
+    ],
+    "grease_present": false,
+    "ja3": "a2adcedde99c8c2060a008799a672b11",
+    "ja3_string": "771,4865,4866,4867,49195,49196,52393,49199,49200,52392,49161,49162,49171,49172,156,157,47,53,0,23,65281,10,11,35,16,5,13,51,45,43,21,29,23,24,0",
+    "ja4": "6b9d9bad6088",
+    "ja4_raw": "t13d1713h1_002f,0035,009c,009d,1301,1302,1303,c009,c00a,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0015,0017,0023,002b,002d,0033,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "1603010200010001fc0303904a644ecbceb57b9133e5dfcd4f817675ce87be0f48f574544efba1e2146b73209b0c810c00219c742a2da50a5cdc90ca2d32aeb1f20c31ae04251a2e5c70ea7f0022130113021303c02bc02ccca9c02fc030cca8c009c00ac013c014009c009d002f00350100019100000013001100000e68746c732e756d656e672e636f6d00170000ff01000100000a00080006001d00170018000b00020100002300000010000b000908687474702f312e31000500050100000000000d00140012040308040401050308050501080606010201003300260024001d002067190c38abb79fac4206ff3007785d657c734264c18506df2c27f99ae962da5f002d00020101002b00050403040303001500ee00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "capture_index": 17,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [
+      "0x0304",
+      "0x0303",
+      "0x0302",
+      "0x0301"
+    ],
+    "sni": "tracker.yfanads.com",
+    "ciphers": [
+      "0x1301 TLS_AES_128_GCM_SHA256",
+      "0x1302 TLS_AES_256_GCM_SHA384",
+      "0x1303 TLS_CHACHA20_POLY1305_SHA256",
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02c TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+      "0xcca9 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc030 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+      "0xcca8 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc009 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+      "0xc00a TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x009d TLS_RSA_WITH_AES_256_GCM_SHA384",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0023 session_ticket",
+      "0010 application_layer_protocol_negotiation",
+      "0005 status_request",
+      "000d signature_algorithms",
+      "0033 key_share",
+      "002d psk_key_exchange_modes",
+      "002b supported_versions",
+      "0015 padding"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [
+      "http/1.1"
+    ],
+    "key_share_groups": [
+      "0x001d x25519"
+    ],
+    "grease_present": false,
+    "ja3": "a2adcedde99c8c2060a008799a672b11",
+    "ja3_string": "771,4865,4866,4867,49195,49196,52393,49199,49200,52392,49161,49162,49171,49172,156,157,47,53,0,23,65281,10,11,35,16,5,13,51,45,43,21,29,23,24,0",
+    "ja4": "6b9d9bad6088",
+    "ja4_raw": "t13d1713h1_002f,0035,009c,009d,1301,1302,1303,c009,c00a,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0015,0017,0023,002b,002d,0033,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "1603010200010001fc0303fbad8edf5a773546ee9ac18ee19a5adecb3a2fc6d6ca7256d3a7ac2a4d4a080620775e6e0042f5c61a24ad567404941f34cae0f6b399e5e8991b9f5bf4817fd3790022130113021303c02bc02ccca9c02fc030cca8c009c00ac013c014009c009d002f003501000191000000180016000013747261636b65722e7966616e6164732e636f6d00170000ff01000100000a00080006001d00170018000b00020100002300c06365373135343533626338396234613504c4bbdc225c4df96a200c2c7ebc3b7574121373c0f13889205625aa0b4316accc42ea7a4f44522be55ffa43600041c7c79179507b733bf2831dafd43083e1c168896c2db63df6e53f63756360cea72994df468484b28d3681a94cfbdd7d311b6a7c9d058214b4e36e4cffbf027923a0c89a7a3425297b971eae38a1431cc58e8b03e6a44b11b3172e0c17354417d8dc2566967b89c6bf33f96150387f84d6fccadd2cb3da894b9e4a897cc4d9197a020010000b000908687474702f312e31000500050100000000000d00140012040308040401050308050501080606010201003300260024001d0020742de4305dde5b2e42784957464dbf0a74fb6d04e76b41bffcff5a22cd4a560f002d00020101002b00090803040303030203010015002500000000000000000000000000000000000000000000000000000000000000000000000000",
+    "capture_index": 18,
+    "api": "tcpdump",
+    "stack": ""
+  },
+  {
+    "record_version": "0x0303",
+    "supported_versions": [
+      "0x0304",
+      "0x0303",
+      "0x0302",
+      "0x0301"
+    ],
+    "sni": "mobads.baidu.com",
+    "ciphers": [
+      "0x1301 TLS_AES_128_GCM_SHA256",
+      "0x1302 TLS_AES_256_GCM_SHA384",
+      "0x1303 TLS_CHACHA20_POLY1305_SHA256",
+      "0xc02b TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+      "0xc02c TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+      "0xcca9 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc02f TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "0xc030 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+      "0xcca8 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+      "0xc009 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+      "0xc00a TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+      "0xc013 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+      "0xc014 TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+      "0x009c TLS_RSA_WITH_AES_128_GCM_SHA256",
+      "0x009d TLS_RSA_WITH_AES_256_GCM_SHA384",
+      "0x002f TLS_RSA_WITH_AES_128_CBC_SHA",
+      "0x0035 TLS_RSA_WITH_AES_256_CBC_SHA"
+    ],
+    "compression": [
+      0
+    ],
+    "extensions": [
+      "0000 server_name",
+      "0017 extended_master_secret",
+      "ff01",
+      "000a supported_groups",
+      "000b ec_point_formats",
+      "0023 session_ticket",
+      "0010 application_layer_protocol_negotiation",
+      "0005 status_request",
+      "000d signature_algorithms",
+      "0033 key_share",
+      "002d psk_key_exchange_modes",
+      "002b supported_versions",
+      "0015 padding"
+    ],
+    "groups": [
+      "0x001d x25519",
+      "0x0017 secp256r1",
+      "0x0018 secp384r1"
+    ],
+    "point_formats": [
+      0
+    ],
+    "signature_algorithms": [
+      "0x0403 ecdsa_secp256r1_sha256",
+      "0x0804 rsa_pss_rsae_sha256",
+      "0x0401 rsa_pkcs1_sha256",
+      "0x0503 ecdsa_secp384r1_sha384",
+      "0x0805 rsa_pss_rsae_sha384",
+      "0x0501 rsa_pkcs1_sha384",
+      "0x0806 rsa_pss_rsae_sha512",
+      "0x0601 rsa_pkcs1_sha512",
+      "0x0201 rsa_pkcs1_sha1"
+    ],
+    "alpn": [
+      "http/1.1"
+    ],
+    "key_share_groups": [
+      "0x001d x25519"
+    ],
+    "grease_present": false,
+    "ja3": "a2adcedde99c8c2060a008799a672b11",
+    "ja3_string": "771,4865,4866,4867,49195,49196,52393,49199,49200,52392,49161,49162,49171,49172,156,157,47,53,0,23,65281,10,11,35,16,5,13,51,45,43,21,29,23,24,0",
+    "ja4": "6b9d9bad6088",
+    "ja4_raw": "t13d1713h1_002f,0035,009c,009d,1301,1302,1303,c009,c00a,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0015,0017,0023,002b,002d,0033,ff01_0201,0401,0403,0501,0503,0601,0804,0805,0806",
+    "client_hello_hex": "1603010200010001fc0303dc135448c72dde71c5883a8b87e8c19a9e9f933dc73a2494879df02428e37f2b207d4270885e9a6d10c925e4fb1e9a2713abd2cd4e59c43bddfb4efd5c4df368460022130113021303c02bc02ccca9c02fc030cca8c009c00ac013c014009c009d002f0035010001910000001500130000106d6f626164732e62616964752e636f6d00170000ff01000100000a00080006001d00170018000b000201000023006936b15a07850d0594315f5301b39cfd9f5fed1bc92e4c8980fe10ee8192f9cd3b13af76c506639256d1943418992e3bbe64afac4bf0552244772320232563c4cd52139729a005e1daf332eedba6dae2e6e1359b7f23d1b9106759a600b0e86a6cbb00238d346ba3799b0010000b000908687474702f312e31000500050100000000000d00140012040308040401050308050501080606010201003300260024001d002016bae1b017cf8869194fc33e7c74e899551f45a620bd4126c4acc598a56f124e002d00020101002b00090803040303030203010015007f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "capture_index": 19,
+    "api": "tcpdump",
+    "stack": ""
+  }
+]

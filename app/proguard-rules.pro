@@ -1,0 +1,3 @@
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization._serializationKt
+-keep class com.buka.reborn.data.remote.dto.** { *; }

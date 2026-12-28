@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ 系统启动画面：浅灰底 + 血轮眼图标（与 App 内启动页衔接） -->
+    <style name="BukaTheme" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bgColor</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowSplashScreenBackground">#FFEEEEEE</item>
+    </style>
+</resources>

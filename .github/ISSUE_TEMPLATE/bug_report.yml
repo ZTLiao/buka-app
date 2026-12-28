@@ -1,0 +1,51 @@
+name: Bug 反馈
+description: 使用中遇到了问题 / 闪退 / 显示异常
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请尽量补全下面的信息，方便我们定位问题。
+        提交前可以先搜索一下是否已有相似的 Issue。
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 问题描述
+      description: 发生了什么？你期望的结果是什么？
+      placeholder: 例如：打开「收藏」页后点了「检查更新」，列表顺序没有变化……
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开 App，进入「收藏」
+        2. 点击某个作品
+        3. ……
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: App 版本
+      placeholder: 例如 1.0.0（在「更多」页底部可以看到）
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 设备与系统版本
+      placeholder: 例如 Redmi Note 12 / Android 13
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志 / 截图
+      description: 崩溃日志可用 `adb logcat -b crash -d` 抓取，或查看 App 的 `files/crash_last.txt`
+      render: text
+    validations:
+      required: false

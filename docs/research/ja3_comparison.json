@@ -1,0 +1,284 @@
+{
+  "original_fingerprints": [
+    {
+      "sni": "report.mumu.nie.netease.com",
+      "ja3": "b368d470d19e7f595347dc17f4ef772e",
+      "ja4": "7197aa62c242",
+      "ciphers": 9,
+      "extensions": [
+        "0000 server_name",
+        "0017 extended_master_secret",
+        "ff01",
+        "000a supported_groups",
+        "000b ec_point_formats",
+        "0023 session_ticket",
+        "0010 application_layer_protocol_negotiation",
+        "0005 status_request",
+        "000d signature_algorithms",
+        "0015 padding"
+      ],
+      "groups": [
+        "0x001d x25519",
+        "0x0017 secp256r1",
+        "0x0018 secp384r1"
+      ],
+      "sig_algs": [
+        "0x0403 ecdsa_secp256r1_sha256",
+        "0x0804 rsa_pss_rsae_sha256",
+        "0x0401 rsa_pkcs1_sha256",
+        "0x0503 ecdsa_secp384r1_sha384",
+        "0x0805 rsa_pss_rsae_sha384",
+        "0x0501 rsa_pkcs1_sha384",
+        "0x0806 rsa_pss_rsae_sha512",
+        "0x0601 rsa_pkcs1_sha512",
+        "0x0201 rsa_pkcs1_sha1"
+      ],
+      "alpn": [
+        "h2",
+        "spdy/3.1",
+        "http/1.1"
+      ],
+      "grease": false
+    },
+    {
+      "sni": "cnlogs.umeng.com",
+      "ja3": "a2adcedde99c8c2060a008799a672b11",
+      "ja4": "6b9d9bad6088",
+      "ciphers": 17,
+      "extensions": [
+        "0000 server_name",
+        "0017 extended_master_secret",
+        "ff01",
+        "000a supported_groups",
+        "000b ec_point_formats",
+        "0023 session_ticket",
+        "0010 application_layer_protocol_negotiation",
+        "0005 status_request",
+        "000d signature_algorithms",
+        "0033 key_share",
+        "002d psk_key_exchange_modes",
+        "002b supported_versions",
+        "0015 padding"
+      ],
+      "groups": [
+        "0x001d x25519",
+        "0x0017 secp256r1",
+        "0x0018 secp384r1"
+      ],
+      "sig_algs": [
+        "0x0403 ecdsa_secp256r1_sha256",
+        "0x0804 rsa_pss_rsae_sha256",
+        "0x0401 rsa_pkcs1_sha256",
+        "0x0503 ecdsa_secp384r1_sha384",
+        "0x0805 rsa_pss_rsae_sha384",
+        "0x0501 rsa_pkcs1_sha384",
+        "0x0806 rsa_pss_rsae_sha512",
+        "0x0601 rsa_pkcs1_sha512",
+        "0x0201 rsa_pkcs1_sha1"
+      ],
+      "alpn": [
+        "http/1.1"
+      ],
+      "grease": false
+    },
+    {
+      "sni": "api.copy202602.com",
+      "ja3": "6c28233ab3c693141413b35001c4f38d",
+      "ja4": "3731cbfe74ca",
+      "ciphers": 18,
+      "extensions": [
+        "0000 server_name",
+        "0017 extended_master_secret",
+        "ff01",
+        "000a supported_groups",
+        "000b ec_point_formats",
+        "0023 session_ticket",
+        "000d signature_algorithms",
+        "0033 key_share",
+        "002d psk_key_exchange_modes",
+        "002b supported_versions"
+      ],
+      "groups": [
+        "0x001d x25519",
+        "0x0017 secp256r1",
+        "0x0018 secp384r1"
+      ],
+      "sig_algs": [
+        "0x0403 ecdsa_secp256r1_sha256",
+        "0x0804 rsa_pss_rsae_sha256",
+        "0x0401 rsa_pkcs1_sha256",
+        "0x0503 ecdsa_secp384r1_sha384",
+        "0x0805 rsa_pss_rsae_sha384",
+        "0x0501 rsa_pkcs1_sha384",
+        "0x0806 rsa_pss_rsae_sha512",
+        "0x0601 rsa_pkcs1_sha512",
+        "0x0201 rsa_pkcs1_sha1"
+      ],
+      "alpn": [],
+      "grease": false
+    },
+    {
+      "sni": "open.e.kuaishou.com",
+      "ja3": "bb43a9c9aee59e7df4cbb22774cde576",
+      "ja4": "d706fa489c69",
+      "ciphers": 15,
+      "extensions": [
+        "0000 server_name",
+        "0017 extended_master_secret",
+        "ff01",
+        "000a supported_groups",
+        "000b ec_point_formats",
+        "0005 status_request",
+        "000d signature_algorithms",
+        "0033 key_share",
+        "002d psk_key_exchange_modes",
+        "002b supported_versions",
+        "0015 padding"
+      ],
+      "groups": [
+        "0x001d x25519",
+        "0x0017 secp256r1",
+        "0x0018 secp384r1"
+      ],
+      "sig_algs": [
+        "0x0403 ecdsa_secp256r1_sha256",
+        "0x0804 rsa_pss_rsae_sha256",
+        "0x0401 rsa_pkcs1_sha256",
+        "0x0503 ecdsa_secp384r1_sha384",
+        "0x0805 rsa_pss_rsae_sha384",
+        "0x0501 rsa_pkcs1_sha384",
+        "0x0806 rsa_pss_rsae_sha512",
+        "0x0601 rsa_pkcs1_sha512",
+        "0x0201 rsa_pkcs1_sha1"
+      ],
+      "alpn": [],
+      "grease": false
+    }
+  ],
+  "restored_fingerprints": [
+    {
+      "sni": "api.mumu.nie.netease.com",
+      "ja3": "ed0328c4b72ef94f56a7b7e92711c563",
+      "ja4": "24d23b20934e",
+      "ciphers": 9,
+      "extensions": [
+        "0000 server_name",
+        "0017 extended_master_secret",
+        "ff01",
+        "000a supported_groups",
+        "000b ec_point_formats",
+        "0023 session_ticket",
+        "0010 application_layer_protocol_negotiation",
+        "0005 status_request",
+        "000d signature_algorithms"
+      ],
+      "groups": [
+        "0x001d x25519",
+        "0x0017 secp256r1",
+        "0x0018 secp384r1"
+      ],
+      "sig_algs": [
+        "0x0403 ecdsa_secp256r1_sha256",
+        "0x0804 rsa_pss_rsae_sha256",
+        "0x0401 rsa_pkcs1_sha256",
+        "0x0503 ecdsa_secp384r1_sha384",
+        "0x0805 rsa_pss_rsae_sha384",
+        "0x0501 rsa_pkcs1_sha384",
+        "0x0806 rsa_pss_rsae_sha512",
+        "0x0601 rsa_pkcs1_sha512",
+        "0x0201 rsa_pkcs1_sha1"
+      ],
+      "alpn": [
+        "h2",
+        "spdy/3.1",
+        "http/1.1"
+      ],
+      "grease": false
+    },
+    {
+      "sni": "api.copy202602.com",
+      "ja3": "6c28233ab3c693141413b35001c4f38d",
+      "ja4": "3731cbfe74ca",
+      "ciphers": 18,
+      "extensions": [
+        "0000 server_name",
+        "0017 extended_master_secret",
+        "ff01",
+        "000a supported_groups",
+        "000b ec_point_formats",
+        "0023 session_ticket",
+        "000d signature_algorithms",
+        "0033 key_share",
+        "002d psk_key_exchange_modes",
+        "002b supported_versions"
+      ],
+      "groups": [
+        "0x001d x25519",
+        "0x0017 secp256r1",
+        "0x0018 secp384r1"
+      ],
+      "sig_algs": [
+        "0x0403 ecdsa_secp256r1_sha256",
+        "0x0804 rsa_pss_rsae_sha256",
+        "0x0401 rsa_pkcs1_sha256",
+        "0x0503 ecdsa_secp384r1_sha384",
+        "0x0805 rsa_pss_rsae_sha384",
+        "0x0501 rsa_pkcs1_sha384",
+        "0x0806 rsa_pss_rsae_sha512",
+        "0x0601 rsa_pkcs1_sha512",
+        "0x0201 rsa_pkcs1_sha1"
+      ],
+      "alpn": [],
+      "grease": false
+    },
+    {
+      "sni": "shence-api.mumu.163.com",
+      "ja3": "a2adcedde99c8c2060a008799a672b11",
+      "ja4": "6b9d9bad6088",
+      "ciphers": 17,
+      "extensions": [
+        "0000 server_name",
+        "0017 extended_master_secret",
+        "ff01",
+        "000a supported_groups",
+        "000b ec_point_formats",
+        "0023 session_ticket",
+        "0010 application_layer_protocol_negotiation",
+        "0005 status_request",
+        "000d signature_algorithms",
+        "0033 key_share",
+        "002d psk_key_exchange_modes",
+        "002b supported_versions",
+        "0015 padding"
+      ],
+      "groups": [
+        "0x001d x25519",
+        "0x0017 secp256r1",
+        "0x0018 secp384r1"
+      ],
+      "sig_algs": [
+        "0x0403 ecdsa_secp256r1_sha256",
+        "0x0804 rsa_pss_rsae_sha256",
+        "0x0401 rsa_pkcs1_sha256",
+        "0x0503 ecdsa_secp384r1_sha384",
+        "0x0805 rsa_pss_rsae_sha384",
+        "0x0501 rsa_pkcs1_sha384",
+        "0x0806 rsa_pss_rsae_sha512",
+        "0x0601 rsa_pkcs1_sha512",
+        "0x0201 rsa_pkcs1_sha1"
+      ],
+      "alpn": [
+        "http/1.1"
+      ],
+      "grease": false
+    }
+  ],
+  "exact_match": true,
+  "matched": [
+    {
+      "sni": "api.copy202602.com",
+      "ja3": "6c28233ab3c693141413b35001c4f38d",
+      "ja4": "3731cbfe74ca"
+    }
+  ]
+}
