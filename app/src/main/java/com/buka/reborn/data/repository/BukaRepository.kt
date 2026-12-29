@@ -11,6 +11,7 @@ import com.buka.reborn.data.remote.CopyApiClient
 import com.buka.reborn.data.remote.CopyService
 import com.buka.reborn.data.remote.bili.BiliNovelClient
 import com.buka.reborn.data.remote.bili.BiliNovelParser
+import com.buka.reborn.data.remote.bili.BiliSearchCaptchaRequired
 import com.buka.reborn.data.remote.dto.*
 import com.buka.reborn.data.remote.protocol.CopyProtocol
 import com.buka.reborn.domain.model.*
@@ -182,15 +183,7 @@ class BukaRepository @Inject constructor(
         if (kind == ContentKind.NOVEL) {
             if (q.isBlank()) return SearchPage()
             val page = offset / BILI_PAGE_SIZE + 1
-            val html = runCatching {
-                bili.fetchHtml("/search.html?searchkey=${java.net.URLEncoder.encode(q, "UTF-8")}&page=$page")
-            }.getOrDefault("")
-            // 搜索命中验证码页时，parseBookList 返回空，上层按"无结果/被风控"展示
-            val raw = BiliNovelParser.parseBookList(html).map { it.toShelfItem() }
-            return SearchPage(
-                items = sortShelfItems(raw.filterShelf(finished), ordering),
-                rawCount = raw.size,
-            )
+            return novelSearchPage(q, page, finished, ordering)
         }
         if (q.isBlank()) {
             val hasFilter = !theme.isNullOrBlank() || finished != null || !ordering.isNullOrBlank()
@@ -225,6 +218,54 @@ class BukaRepository @Inject constructor(
         val raw = if (finished != null || theme != null) enrichComicMeta(base) else base
         val filtered = raw.filterShelf(finished = finished, theme = theme, themeName = themeName)
         return SearchPage(items = sortShelfItems(filtered, ordering), rawCount = base.size)
+    }
+
+    /**
+     * 轻小说搜索页解析：命中站点图片验证码页时抛出 [BiliSearchCaptchaRequired]，
+     * 携带 challenge 与验证码图片供上层弹窗验证。
+     */
+    private suspend fun novelSearchPage(
+        q: String,
+        page: Int,
+        finished: Boolean?,
+        ordering: String?,
+    ): SearchPage {
+        val html = bili.search(q, page)
+        val challenge = BiliNovelParser.parseSearchChallenge(html)
+        if (challenge != null) {
+            val image = runCatching { bili.fetchSearchCaptchaImage(challenge) }.getOrDefault(ByteArray(0))
+            throw BiliSearchCaptchaRequired(challenge, image)
+        }
+        val raw = BiliNovelParser.parseBookList(html).map { it.toShelfItem() }
+        return SearchPage(
+            items = sortShelfItems(raw.filterShelf(finished), ordering),
+            rawCount = raw.size,
+        )
+    }
+
+    /**
+     * 提交轻小说搜索验证码：通过后直接返回首页搜索结果；
+     * 验证码错误时抛出携带新 challenge 与图片的 [BiliSearchCaptchaRequired]。
+     */
+    suspend fun verifyNovelSearchCaptcha(query: String, challenge: String, code: String): SearchPage {
+        val q = query.trim()
+        if (q.isBlank()) return SearchPage()
+        val html = bili.submitSearchCaptcha(q, page = 1, challenge = challenge, code = code)
+        val nextChallenge = BiliNovelParser.parseSearchChallenge(html)
+        if (nextChallenge != null) {
+            val image = runCatching { bili.fetchSearchCaptchaImage(nextChallenge) }.getOrDefault(ByteArray(0))
+            throw BiliSearchCaptchaRequired(nextChallenge, image)
+        }
+        val raw = BiliNovelParser.parseBookList(html).map { it.toShelfItem() }
+        return SearchPage(items = raw, rawCount = raw.size)
+    }
+
+    /** 重新拉取轻小说搜索验证码（弹窗内刷新验证码图片）；免验证已生效时返回 null */
+    suspend fun refreshNovelSearchCaptcha(query: String): BiliSearchCaptchaRequired? {
+        val html = bili.search(query.trim(), page = 1)
+        val challenge = BiliNovelParser.parseSearchChallenge(html) ?: return null
+        val image = runCatching { bili.fetchSearchCaptchaImage(challenge) }.getOrDefault(ByteArray(0))
+        return BiliSearchCaptchaRequired(challenge, image)
     }
 
     /** 漫画状态 / 题材元数据缓存（详情接口补齐搜索结果缺失字段用） */
@@ -264,7 +305,7 @@ class BukaRepository @Inject constructor(
         if (q.isBlank()) return emptyList()
         return runCatching {
             if (kind == ContentKind.NOVEL) {
-                val html = bili.fetchHtml("/search.html?searchkey=${java.net.URLEncoder.encode(q, "UTF-8")}&page=1")
+                val html = bili.search(q, page = 1)
                 BiliNovelParser.parseBookList(html).map { it.title }.filter { it.isNotBlank() }.distinct().take(8)
             } else {
                 api.request { it.searchComic(query = q, limit = 8, offset = 0) }

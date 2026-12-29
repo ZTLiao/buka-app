@@ -116,6 +116,19 @@ object BiliNovelParser {
         return out.values.toList()
     }
 
+    // ---------- 搜索验证页 ----------
+
+    private val SEARCH_CHALLENGE = Pattern.compile(
+        "name=\"search_challenge\"\\s+value=\"([^\"]+)\"",
+    )
+
+    /** 搜索命中站点图片验证码页时返回 challenge；正常结果页返回 null */
+    fun parseSearchChallenge(html: String): String? {
+        val m = SEARCH_CHALLENGE.matcher(html)
+        if (!m.find()) return null
+        return m.group(1) ?: ""
+    }
+
     // ---------- 详情页 ----------
 
     private fun meta(html: String, prop: String): String? {

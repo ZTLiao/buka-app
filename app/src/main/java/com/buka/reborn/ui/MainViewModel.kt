@@ -7,6 +7,7 @@ import com.buka.reborn.data.local.FavoriteEntity
 import com.buka.reborn.data.local.HistoryEntity
 import com.buka.reborn.data.local.ReaderSettings
 import com.buka.reborn.data.local.SettingsStore
+import com.buka.reborn.data.remote.bili.BiliSearchCaptchaRequired
 import com.buka.reborn.data.repository.BukaRepository
 import com.buka.reborn.domain.model.ContentKind
 import com.buka.reborn.domain.model.SearchOrder
@@ -21,6 +22,14 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+/** 轻小说搜索验证码弹窗状态 */
+data class SearchCaptchaState(
+    val challenge: String,
+    val image: ByteArray,
+    val submitting: Boolean = false,
+    val error: String? = null,
+)
 
 data class MainUiState(
     val initializing: Boolean = true,
@@ -67,6 +76,8 @@ data class MainUiState(
     /** 搜索联想候选 */
     val searchSuggestions: List<String> = emptyList(),
     val searchSuggesting: Boolean = false,
+    /** 轻小说搜索命中站点图片验证码时的弹窗状态 */
+    val searchCaptcha: SearchCaptchaState? = null,
     /** 全局主题：system / light / dark */
     val themeMode: String = "system",
     /** 书架自定义分组 */
@@ -395,8 +406,98 @@ class MainViewModel @Inject constructor(
                     )
                 }
             }.onFailure { e ->
-                android.util.Log.e("BukaNet", "search failed", e)
-                _ui.update { it.copy(tabLoading = false, error = e.message ?: "搜索失败") }
+                if (e is BiliSearchCaptchaRequired) {
+                    _ui.update {
+                        it.copy(
+                            tabLoading = false,
+                            searchCaptcha = SearchCaptchaState(e.challenge, e.image),
+                        )
+                    }
+                } else {
+                    android.util.Log.e("BukaNet", "search failed", e)
+                    _ui.update { it.copy(tabLoading = false, error = e.message ?: "搜索失败") }
+                }
+            }
+        }
+    }
+
+    /** 提交轻小说搜索验证码：通过后直接展示该次搜索结果，失败则刷新验证码图片 */
+    fun submitSearchCaptcha(code: String) = viewModelScope.launch {
+        val s = _ui.value
+        val captcha = s.searchCaptcha ?: return@launch
+        if (captcha.submitting) return@launch
+        val input = code.trim()
+        if (input.length != 4) {
+            _ui.update { it.copy(searchCaptcha = captcha.copy(error = "请输入 4 位验证码")) }
+            return@launch
+        }
+        val seq = searchSeq
+        _ui.update { it.copy(searchCaptcha = captcha.copy(submitting = true, error = null)) }
+        val result = runCatching {
+            withContext(Dispatchers.IO) { repo.verifyNovelSearchCaptcha(s.query, captcha.challenge, input) }
+        }
+        if (seq != searchSeq) return@launch
+        result.onSuccess { page ->
+            _ui.update { st ->
+                st.copy(
+                    searchCaptcha = null,
+                    searchResults = reSort(page.items, st),
+                    searchRawOffset = page.rawCount,
+                    searchEndReached = page.rawCount < NOVEL_PAGE_SIZE,
+                    tabLoading = false,
+                    error = null,
+                )
+            }
+        }.onFailure { e ->
+            if (e is BiliSearchCaptchaRequired) {
+                _ui.update {
+                    it.copy(
+                        searchCaptcha = SearchCaptchaState(
+                            challenge = e.challenge,
+                            image = e.image,
+                            error = "验证码错误或已过期，请重新输入",
+                        ),
+                    )
+                }
+            } else {
+                android.util.Log.e("BukaNet", "verify search captcha failed", e)
+                _ui.update {
+                    it.copy(
+                        searchCaptcha = captcha.copy(
+                            submitting = false,
+                            error = e.message ?: "验证失败，请重试",
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    /** 关闭轻小说搜索验证码弹窗 */
+    fun dismissSearchCaptcha() = _ui.update { it.copy(searchCaptcha = null) }
+
+    /** 刷新验证码图片（点图片触发） */
+    fun refreshSearchCaptcha() = viewModelScope.launch {
+        val s = _ui.value
+        val captcha = s.searchCaptcha ?: return@launch
+        if (captcha.submitting) return@launch
+        val seq = searchSeq
+        _ui.update { it.copy(searchCaptcha = captcha.copy(submitting = true, error = null)) }
+        val result = runCatching {
+            withContext(Dispatchers.IO) { repo.refreshNovelSearchCaptcha(s.query) }
+        }
+        if (seq != searchSeq) return@launch
+        result.onSuccess { next ->
+            if (next != null) {
+                _ui.update { it.copy(searchCaptcha = SearchCaptchaState(next.challenge, next.image)) }
+            } else {
+                // 验证已免验证：直接重新搜索
+                _ui.update { it.copy(searchCaptcha = null) }
+                search(ContentKind.NOVEL, s.query)
+            }
+        }.onFailure { e ->
+            _ui.update {
+                it.copy(searchCaptcha = captcha.copy(submitting = false, error = e.message ?: "刷新失败，请重试"))
             }
         }
     }
@@ -422,8 +523,17 @@ class MainViewModel @Inject constructor(
                 )
             }
         }.onFailure { e ->
-            android.util.Log.e("BukaNet", "loadMoreSearch failed", e)
-            _ui.update { it.copy(searchLoadingMore = false) }
+            if (e is BiliSearchCaptchaRequired) {
+                _ui.update {
+                    it.copy(
+                        searchLoadingMore = false,
+                        searchCaptcha = SearchCaptchaState(e.challenge, e.image),
+                    )
+                }
+            } else {
+                android.util.Log.e("BukaNet", "loadMoreSearch failed", e)
+                _ui.update { it.copy(searchLoadingMore = false) }
+            }
         }
     }
 
@@ -641,6 +751,7 @@ class MainViewModel @Inject constructor(
     private companion object {
         const val SHELF_CHECK_INTERVAL_MS = 3 * 60 * 1000L
         const val SEARCH_PAGE_SIZE = 20
+        const val NOVEL_PAGE_SIZE = 30
         val HOT_KEYWORDS = listOf("热血", "恋爱", "奇幻", "悬疑", "校园", "轻小说", "完结", "连载")
     }
 }

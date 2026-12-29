@@ -63,3 +63,12 @@ data class BiliComment(
     val time: String,
     val likes: Int = 0,
 )
+
+/**
+ * 轻小说搜索命中站点图片验证码页。
+ * 上层弹出验证码弹窗，用户输入后调用验证接口；通过后站点写入免验证 Cookie（30 分钟）。
+ */
+class BiliSearchCaptchaRequired(
+    val challenge: String,
+    val image: ByteArray,
+) : Exception("轻小说搜索需要输入验证码")

@@ -64,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -1446,9 +1447,9 @@ private fun FavoriteRow(
     ) {
         Box(Modifier.clip(RoundedCornerShape(10.dp))) {
             BukaCover(cover, 62.dp, 84.dp, radius = 10.dp)
-            when (state) {
-                // 有更新：封面左上角简洁 NEW 角标
-                ShelfReadState.UPDATED -> Box(
+            // 有更新：封面左上角简洁 NEW 角标
+            if (state == ShelfReadState.UPDATED) {
+                Box(
                     Modifier
                         .align(Alignment.TopStart)
                         .clip(RoundedCornerShape(topStart = 10.dp, bottomEnd = 8.dp))
@@ -1463,19 +1464,6 @@ private fun FavoriteRow(
                         letterSpacing = 0.3.sp,
                     )
                 }
-                // 未读：封面右上角小圆点
-                ShelfReadState.UNREAD -> Box(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 3.dp, y = (-3).dp)
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(BukaColors.Card)
-                        .padding(1.5.dp)
-                        .clip(CircleShape)
-                        .background(BukaColors.Emphasize),
-                )
-                else -> Unit
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -1934,7 +1922,7 @@ private fun SearchTab(
                         }
                     }
                 }
-                if (!ui.tabLoading && ui.searchResults.isEmpty() && ui.error == null) {
+                if (!ui.tabLoading && ui.searchResults.isEmpty() && ui.error == null && ui.searchCaptcha == null) {
                     BukaEmptyState(
                         title = if (ui.query.isBlank()) "没有符合筛选条件的作品" else "没有找到「${ui.query}」",
                         subtitle = if (ui.query.isBlank()) {
@@ -1956,7 +1944,137 @@ private fun SearchTab(
                 )
             }
         }
+        ui.searchCaptcha?.let { captcha ->
+            SearchCaptchaDialog(
+                state = captcha,
+                onRefresh = { vm.refreshSearchCaptcha() },
+                onSubmit = { vm.submitSearchCaptcha(it) },
+                onDismiss = { vm.dismissSearchCaptcha() },
+            )
+        }
     }
+}
+
+/** 轻小说搜索验证码弹窗：点击图片刷新，输入 4 位验证码后提交 */
+@Composable
+private fun SearchCaptchaDialog(
+    state: SearchCaptchaState,
+    onRefresh: () -> Unit,
+    onSubmit: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var code by rememberSaveable(state.challenge) { mutableStateOf("") }
+    val bitmap = remember(state.image) {
+        runCatching {
+            android.graphics.BitmapFactory.decodeByteArray(state.image, 0, state.image.size)?.asImageBitmap()
+        }.getOrNull()
+    }
+    val valid = code.trim().length == 4
+    AlertDialog(
+        onDismissRequest = { if (!state.submitting) onDismiss() },
+        containerColor = BukaColors.Card,
+        title = {
+            Text(
+                "搜索验证",
+                color = BukaColors.ListTitle,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                Text(
+                    "轻小说站点需要图片验证，验证通过后 30 分钟内免验证",
+                    color = BukaColors.Text,
+                    fontSize = 13.sp,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(BukaColors.CardAlt)
+                            .clickable(enabled = !state.submitting, onClick = onRefresh)
+                            .padding(4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (bitmap != null) {
+                            Image(
+                                bitmap = bitmap,
+                                contentDescription = "验证码图片，点击刷新",
+                                modifier = Modifier.width(122.dp).height(44.dp),
+                            )
+                        } else {
+                            Text(
+                                "点击刷新",
+                                color = BukaColors.Text,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(BukaColors.CardAlt)
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        BasicTextField(
+                            value = code,
+                            onValueChange = { if (it.length <= 4) code = it },
+                            singleLine = true,
+                            enabled = !state.submitting,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { if (valid) onSubmit(code) }),
+                            textStyle = TextStyle(
+                                color = BukaColors.ListTitle,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            modifier = Modifier.fillMaxWidth().wrapContentHeight(Alignment.CenterVertically),
+                            decorationBox = { inner ->
+                                if (code.isEmpty()) {
+                                    Text("4 位验证码", color = BukaColors.Text, fontSize = 13.sp)
+                                }
+                                inner()
+                            },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    state.error ?: "点击图片可刷新验证码",
+                    color = if (state.error != null) BukaColors.Emphasize else BukaColors.TextLight,
+                    fontSize = 12.sp,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !state.submitting && valid,
+                onClick = { onSubmit(code) },
+            ) {
+                Text(
+                    if (state.submitting) "验证中…" else "验证并搜索",
+                    color = if (state.submitting || !valid) BukaColors.TextLight else BukaColors.Emphasize,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !state.submitting, onClick = onDismiss) {
+                Text("取消", color = BukaColors.Text, fontSize = 14.sp)
+            }
+        },
+    )
 }
 
 /** 搜索筛选面板：排序 / 状态 / 题材（轻小说仅排序） */

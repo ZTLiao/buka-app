@@ -92,6 +92,47 @@ class BiliNovelClient @Inject constructor() {
         }
     }
 
+    private fun searchPath(query: String, page: Int): String =
+        "/search.html?searchkey=${java.net.URLEncoder.encode(query, "UTF-8")}&page=$page"
+
+    /**
+     * 轻小说搜索：命中站点图片验证码页时原样返回验证页 HTML，由上层解析 challenge 后走验证流程。
+     */
+    suspend fun search(query: String, page: Int): String =
+        fetchHtml(searchPath(query, page), referer = "$BASE/")
+
+    /** 下载搜索验证码图片（/checkcode.php?scope=search&module=article&id={challenge}） */
+    suspend fun fetchSearchCaptchaImage(challenge: String): ByteArray =
+        fetchBytes("$BASE/checkcode.php?scope=search&module=article&id=$challenge", referer = "$BASE/search.html")
+
+    /**
+     * 提交搜索验证码：通过后站点写入免验证 Cookie（30 分钟）并直接返回搜索结果页；
+     * 验证码错误时返回带新 challenge 的验证页。
+     */
+    suspend fun submitSearchCaptcha(query: String, page: Int, challenge: String, code: String): String {
+        acquire()
+        val path = searchPath(query, page)
+        val form = FormBody.Builder()
+            .add("searchkey", query)
+            .add("searchtype", "all")
+            .add("page", page.toString())
+            .add("search_challenge", challenge)
+            .add("search_code", code)
+            .build()
+        val req = Request.Builder()
+            .url(BASE + path)
+            .header("User-Agent", USER_AGENT)
+            .header("Accept-Language", "zh-CN,zh;q=0.9")
+            .header("Referer", BASE + path)
+            .post(form)
+            .build()
+        client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) throw BiliException(resp.code, "HTTP ${resp.code}")
+            val body = resp.body?.bytes() ?: throw BiliException(-1, "empty body")
+            return String(body, Charsets.UTF_8)
+        }
+    }
+
     /** 章评列表 AJAX（form POST，需 X-Requested-With + Referer） */
     suspend fun fetchComments(cid: String, aid: String, pageSize: Int, page: Int): List<BiliComment> {
         acquire()
