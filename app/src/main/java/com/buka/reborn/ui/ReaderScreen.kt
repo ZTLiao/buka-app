@@ -2,17 +2,22 @@ package com.buka.reborn.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
@@ -40,6 +45,7 @@ import coil.request.ImageRequest
 import com.buka.reborn.R
 import com.buka.reborn.data.local.ReadMode
 import com.buka.reborn.data.local.ReaderSettings
+import com.buka.reborn.domain.model.ChapterItem
 import com.buka.reborn.domain.model.ContentKind
 import com.buka.reborn.ui.components.*
 import com.buka.reborn.ui.theme.BukaColors
@@ -56,6 +62,7 @@ fun ReaderRoute(
     var menuVisible by remember { mutableStateOf(false) }
     var settingVisible by remember { mutableStateOf(false) }
     var showRegionTips by remember { mutableStateOf(false) }
+    var chapterListVisible by remember { mutableStateOf(false) }
     val images = ui.manga?.images.orEmpty()
     val isNovel = ui.kind == ContentKind.NOVEL
 
@@ -188,14 +195,17 @@ fun ReaderRoute(
         }
     }
 
-    val onPrevChapter = {
-        val prev = if (isNovel) ui.novel?.prevVolumeId else ui.manga?.prevUuid
-        if (!prev.isNullOrBlank()) vm.load(prev)
-    }
-    val onNextChapter = {
-        val next = if (isNovel) ui.novel?.nextVolumeId else ui.manga?.nextUuid
-        if (!next.isNullOrBlank()) vm.load(next)
-    }
+    // 上/下一章：优先用接口返回的 prev/next，离线本地章节回退到目录顺序
+    val chapterIds = ui.chapters.map { it.uuid }
+    val curIdx = chapterIds.indexOf(ui.chapterUuid)
+    val prevChapterId: String? = (if (isNovel) ui.novel?.prevVolumeId else ui.manga?.prevUuid)
+        ?.takeIf { it.isNotBlank() }
+        ?: if (curIdx > 0) chapterIds[curIdx - 1] else null
+    val nextChapterId: String? = (if (isNovel) ui.novel?.nextVolumeId else ui.manga?.nextUuid)
+        ?.takeIf { it.isNotBlank() }
+        ?: if (curIdx >= 0 && curIdx < chapterIds.lastIndex) chapterIds[curIdx + 1] else null
+    val onPrevChapter: () -> Unit = { prevChapterId?.let { vm.load(it) }; Unit }
+    val onNextChapter: () -> Unit = { nextChapterId?.let { vm.load(it) }; Unit }
 
     Box(
         Modifier
@@ -376,7 +386,123 @@ fun ReaderRoute(
                 onNext = onNextChapter,
                 onUpdate = vm::updateSettings,
                 settingVisible = settingVisible,
+                onOpenChapters = {
+                    if (ui.chapters.isEmpty() && !ui.chaptersLoading) vm.loadChapterList()
+                    chapterListVisible = true
+                },
             )
+        }
+        // 阅读器目录抽屉：快速跳转章节
+        if (chapterListVisible) {
+            ChapterListSheet(
+                chapters = ui.chapters,
+                loading = ui.chaptersLoading,
+                currentUuid = ui.chapterUuid,
+                unit = if (isNovel) "卷" else "话",
+                onSelect = { uuid ->
+                    chapterListVisible = false
+                    menuVisible = false
+                    if (uuid != ui.chapterUuid) vm.load(uuid)
+                },
+                onClose = { chapterListVisible = false },
+            )
+        }
+    }
+}
+
+/** 阅读器目录抽屉：深色全屏列表，当前章节高亮并自动定位 */
+@Composable
+private fun ChapterListSheet(
+    chapters: List<ChapterItem>,
+    loading: Boolean,
+    currentUuid: String,
+    unit: String,
+    onSelect: (String) -> Unit,
+    onClose: () -> Unit,
+) {
+    val listState = rememberLazyListState()
+    val currentIndex = remember(chapters, currentUuid) { chapters.indexOfFirst { it.uuid == currentUuid } }
+    LaunchedEffect(chapters) {
+        if (currentIndex > 2) runCatching { listState.scrollToItem(currentIndex - 2) }
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color(0xF2151518))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "目录" + if (chapters.isNotEmpty()) " · 共 ${chapters.size} $unit" else "",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "收起",
+                    color = Color(0xD9FFFFFF),
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0x26FFFFFF))
+                        .clickable(onClick = onClose)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+            when {
+                loading && chapters.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    BukaLoadingAnimation()
+                }
+                chapters.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("暂无章节目录", color = Color(0x99FFFFFF), fontSize = 13.sp)
+                }
+                else -> LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                ) {
+                    items(chapters, key = { it.uuid }) { ch ->
+                        val cur = ch.uuid == currentUuid
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (cur) BukaColors.Emphasize else Color(0x14FFFFFF))
+                                .clickable { onSelect(ch.uuid) }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                ch.name.ifBlank { "未命名章节" },
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = if (cur) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (cur) {
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    "当前",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0x33FFFFFF))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -402,8 +528,12 @@ private fun EndOfChapterCard(
     val theme = novelTheme(ui.settings.novelTheme)
     val fg = if (isNovel) theme.text else Color.White
     val sub = if (isNovel) theme.sub else Color(0xFF9A9A9A)
-    val prev = if (isNovel) ui.novel?.prevVolumeId else ui.manga?.prevUuid
-    val next = if (isNovel) ui.novel?.nextVolumeId else ui.manga?.nextUuid
+    val ids = ui.chapters.map { it.uuid }
+    val idx = ids.indexOf(ui.chapterUuid)
+    val prev = (if (isNovel) ui.novel?.prevVolumeId else ui.manga?.prevUuid)?.takeIf { it.isNotBlank() }
+        ?: if (idx > 0) ids[idx - 1] else null
+    val next = (if (isNovel) ui.novel?.nextVolumeId else ui.manga?.nextUuid)?.takeIf { it.isNotBlank() }
+        ?: if (idx >= 0 && idx < ids.lastIndex) ids[idx + 1] else null
     val unit = if (isNovel) "卷" else "话"
 
     Column(
@@ -437,22 +567,24 @@ private fun EndCardButton(
     primary: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(20.dp)
     Text(
         text,
         color = if (!enabled) fg.copy(alpha = 0.35f) else if (primary) Color.White else fg,
         fontSize = 14.sp,
         fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal,
         modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(shape)
             .background(
                 when {
-                    !enabled -> Color(0x22FFFFFF)
+                    !enabled -> Color(0x14FFFFFF)
                     primary -> BukaColors.Emphasize
-                    else -> Color(0x33FFFFFF)
+                    else -> Color(0x26FFFFFF)
                 },
             )
+            .then(if (!enabled || primary) Modifier else Modifier.border(1.dp, Color(0x33FFFFFF), shape))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 9.dp),
+            .padding(horizontal = 24.dp, vertical = 10.dp),
     )
 }
 
@@ -588,6 +720,7 @@ private fun ReaderMenu(
     onNext: () -> Unit,
     onUpdate: ((ReaderSettings) -> ReaderSettings) -> Unit,
     settingVisible: Boolean,
+    onOpenChapters: () -> Unit,
 ) {
     val isNovel = ui.kind == ContentKind.NOVEL
     Box(Modifier.fillMaxSize()) {
@@ -595,54 +728,92 @@ private fun ReaderMenu(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .background(Color(0xE61A1A1A))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .background(Color(0xE8151518))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Image(
-                    painter = painterResource(R.drawable.icon_rm_back),
-                    contentDescription = "返回",
-                    modifier = Modifier.clickable(onClick = onBack).size(28.dp),
-                )
-                Spacer(Modifier.width(10.dp))
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.icon_rm_back),
+                        contentDescription = "返回",
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
                 Text(
                     ui.manga?.chapterTitle?.ifBlank { ui.novel?.title }?.ifBlank { ui.title }.orEmpty(),
                     color = Color.White,
                     fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
+                    "目录",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0x26FFFFFF))
+                        .clickable(onClick = onOpenChapters)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
                     "操作提醒",
                     color = Color.White,
                     fontSize = 12.sp,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0x26FFFFFF))
                         .clickable(onClick = onShowRegionTips)
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                 )
-                Spacer(Modifier.width(2.dp))
-                Image(
-                    painter = painterResource(R.drawable.icon_rm_setting),
-                    contentDescription = "阅读设置",
-                    modifier = Modifier.clickable(onClick = onToggleSetting).size(28.dp),
-                )
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onToggleSetting),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.icon_rm_setting),
+                        contentDescription = "阅读设置",
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
             Spacer(Modifier.weight(1f))
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(Color(0xE61A1A1A))
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .background(Color(0xE8151518))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
                 if (pageCount > 1 && ui.settings.showInfoBar) {
-                    Text(
-                        "${pageIndex + 1} / $pageCount",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        modifier = Modifier.align(Alignment.End),
-                    )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "阅读进度",
+                            color = Color(0xB3FFFFFF),
+                            fontSize = 11.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            "${pageIndex + 1} / $pageCount",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
                     Slider(
                         value = (pageIndex + 1).coerceAtMost(pageCount).toFloat(),
                         onValueChange = { onJumpPage(it.toInt().coerceAtLeast(1) - 1) },
@@ -651,11 +822,11 @@ private fun ReaderMenu(
                         colors = SliderDefaults.colors(
                             thumbColor = Color.White,
                             activeTrackColor = BukaColors.Emphasize,
-                            inactiveTrackColor = Color(0x44FFFFFF),
+                            inactiveTrackColor = Color(0x3DFFFFFF),
                             activeTickColor = Color.Transparent,
                             inactiveTickColor = Color.Transparent,
                         ),
-                        modifier = Modifier.fillMaxWidth().height(24.dp),
+                        modifier = Modifier.fillMaxWidth().height(28.dp),
                     )
                 }
                 Row(
@@ -666,43 +837,59 @@ private fun ReaderMenu(
                         "上一${if (isNovel) "卷" else "话"}",
                         color = Color.White,
                         fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0x26FFFFFF))
                             .clickable(onClick = onPrev)
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
                     )
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(
                         "下一${if (isNovel) "卷" else "话"}",
                         color = Color.White,
                         fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0x26FFFFFF))
                             .clickable(onClick = onNext)
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
                     )
                     Spacer(Modifier.weight(1f))
-                    Image(
-                        painter = painterResource(R.drawable.icon_rm_brightness),
-                        contentDescription = "亮度",
-                        modifier = Modifier
-                            .clickable { onToggleSetting() }
-                            .padding(6.dp)
-                            .size(24.dp),
-                    )
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x26FFFFFF))
+                            .clickable { onToggleSetting() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.icon_rm_brightness),
+                            contentDescription = "亮度",
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                     Spacer(Modifier.width(8.dp))
-                    Image(
-                        painter = painterResource(R.drawable.icon_rm_rotate),
-                        contentDescription = "翻页模式",
-                        modifier = Modifier
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x26FFFFFF))
                             .clickable {
                                 onUpdate { s ->
                                     s.copy(readMode = if (s.readMode == ReadMode.VERT) ReadMode.HORZ else ReadMode.VERT)
                                 }
-                            }
-                            .padding(6.dp)
-                            .size(24.dp),
-                    )
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.icon_rm_rotate),
+                            contentDescription = "翻页模式",
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
         }
@@ -711,28 +898,38 @@ private fun ReaderMenu(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
-                    .background(Color(0xF21A1A1A))
+                    .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                    .background(Color(0xF51C1C20))
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
+                    .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 26.dp),
             ) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .width(36.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Color(0x4DFFFFFF)),
+                )
+                Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("阅读设置", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("阅读设置", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
                     Text(
                         "收起",
-                        color = BukaColors.Text,
-                        fontSize = 13.sp,
+                        color = Color(0xD9FFFFFF),
+                        fontSize = 12.sp,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0x26FFFFFF))
                             .clickable(onClick = onToggleSetting)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(12.dp))
                 if (!isNovel) {
-                    Text("翻页方式", color = Color.White, fontSize = BukaTextSizes.ItemTitle)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+                    Text("翻页方式", color = Color(0xB3FFFFFF), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp, bottom = 12.dp)) {
                         listOf(
                             ReadMode.HORZ to "左右翻页",
                             ReadMode.VERT to "卷纸模式",
@@ -742,33 +939,27 @@ private fun ReaderMenu(
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     val isLeft = ui.settings.leftHandMode
-                    if (isNovel) {
-                        Chip("左手模式", isLeft) { onUpdate { s -> s.copy(leftHandMode = true) } }
-                        Chip("右手模式", !isLeft) { onUpdate { s -> s.copy(leftHandMode = false) } }
-                    } else {
-                        Chip("左手模式", isLeft) { onUpdate { s -> s.copy(leftHandMode = true) } }
-                        Chip("右手模式", !isLeft) { onUpdate { s -> s.copy(leftHandMode = false) } }
-                    }
+                    Chip("左手模式", isLeft) { onUpdate { s -> s.copy(leftHandMode = true) } }
+                    Chip("右手模式", !isLeft) { onUpdate { s -> s.copy(leftHandMode = false) } }
                     Chip("蓝屏", ui.settings.blueScreen) { onUpdate { s -> s.copy(blueScreen = !s.blueScreen) } }
                     Chip("显示页码", ui.settings.showInfoBar) { onUpdate { s -> s.copy(showInfoBar = !s.showInfoBar) } }
                 }
-                val sliderColors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = BukaColors.Emphasize,
-                    inactiveTrackColor = Color(0x44FFFFFF),
-                )
-                Text("亮度 ${(ui.settings.brightness * 100).toInt()}%", color = Color.White, fontSize = BukaTextSizes.Info)
-                Slider(
+                Spacer(Modifier.height(8.dp))
+                ReaderSlider(
+                    label = "亮度",
+                    valueText = "${(ui.settings.brightness * 100).toInt()}%",
                     value = ui.settings.brightness,
-                    onValueChange = { v -> onUpdate { it.copy(brightness = v) } },
-                    valueRange = 0.2f..1f,
-                    colors = sliderColors,
-                )
+                    range = 0.2f..1f,
+                ) { v -> onUpdate { it.copy(brightness = v) } }
                 if (isNovel) {
-                    Text("阅读背景", color = Color.White, fontSize = BukaTextSizes.ItemTitle)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+                    Spacer(Modifier.height(4.dp))
+                    Text("阅读背景", color = Color(0xB3FFFFFF), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp, bottom = 6.dp)) {
                         listOf(
                             0 to ("浅灰" to Color(0xFFE8E8E8)),
                             1 to ("米黄" to Color(0xFFF4EBD8)),
@@ -778,10 +969,10 @@ private fun ReaderMenu(
                             val active = ui.settings.novelTheme == id
                             Row(
                                 Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (active) BukaColors.Emphasize else Color(0x33FFFFFF))
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (active) BukaColors.Emphasize else Color(0x26FFFFFF))
                                     .clickable { onUpdate { it.copy(novelTheme = id) } }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Box(
@@ -791,43 +982,74 @@ private fun ReaderMenu(
                                         .background(color),
                                 )
                                 Spacer(Modifier.width(5.dp))
-                                Text(label, color = if (active) Color.White else BukaColors.Text, fontSize = BukaTextSizes.Info)
+                                Text(
+                                    label,
+                                    color = Color.White,
+                                    fontSize = BukaTextSizes.Info,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                )
                             }
                         }
                     }
-                    Text("字号 ${ui.settings.fontSize}sp", color = Color.White, fontSize = BukaTextSizes.Info)
-                    Slider(
+                    ReaderSlider(
+                        label = "字号",
+                        valueText = "${ui.settings.fontSize}sp",
                         value = ui.settings.fontSize.toFloat(),
-                        onValueChange = { v ->
-                            onUpdate { it.copy(fontSize = v.toInt(), lineHeight = (v * 1.55f).toInt()) }
-                        },
-                        valueRange = 12f..30f,
-                        colors = sliderColors,
-                    )
-                    Text("行距 ${ui.settings.lineHeight}sp", color = Color.White, fontSize = BukaTextSizes.Info)
-                    Slider(
+                        range = 12f..30f,
+                    ) { v ->
+                        onUpdate { it.copy(fontSize = v.toInt(), lineHeight = (v * 1.55f).toInt()) }
+                    }
+                    ReaderSlider(
+                        label = "行距",
+                        valueText = "${ui.settings.lineHeight}sp",
                         value = ui.settings.lineHeight.toFloat(),
-                        onValueChange = { v -> onUpdate { it.copy(lineHeight = v.toInt()) } },
-                        valueRange = 18f..56f,
-                        colors = sliderColors,
-                    )
-                    Text("段距 ${ui.settings.paragraphSpacing}dp", color = Color.White, fontSize = BukaTextSizes.Info)
-                    Slider(
+                        range = 18f..56f,
+                    ) { v -> onUpdate { it.copy(lineHeight = v.toInt()) } }
+                    ReaderSlider(
+                        label = "段距",
+                        valueText = "${ui.settings.paragraphSpacing}dp",
                         value = ui.settings.paragraphSpacing.toFloat(),
-                        onValueChange = { v -> onUpdate { it.copy(paragraphSpacing = v.toInt()) } },
-                        valueRange = 0f..24f,
-                        colors = sliderColors,
-                    )
-                    Text("页边距 ${ui.settings.margin}dp", color = Color.White, fontSize = BukaTextSizes.Info)
-                    Slider(
+                        range = 0f..24f,
+                    ) { v -> onUpdate { it.copy(paragraphSpacing = v.toInt()) } }
+                    ReaderSlider(
+                        label = "页边距",
+                        valueText = "${ui.settings.margin}dp",
                         value = ui.settings.margin.toFloat(),
-                        onValueChange = { v -> onUpdate { it.copy(margin = v.toInt()) } },
-                        valueRange = 12f..40f,
-                        colors = sliderColors,
-                    )
+                        range = 12f..40f,
+                    ) { v -> onUpdate { it.copy(margin = v.toInt()) } }
                 }
             }
         }
+    }
+}
+
+/** 阅读设置面板里的深色滑杆行：左侧名称 + 右侧数值 */
+@Composable
+private fun ReaderSlider(
+    label: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = Color(0xB3FFFFFF), fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(valueText, color = Color(0xCCFFFFFF), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        }
+        Slider(
+            value = value,
+            onValueChange = onChange,
+            valueRange = range,
+            colors = SliderDefaults.colors(
+                thumbColor = Color.White,
+                activeTrackColor = BukaColors.Emphasize,
+                inactiveTrackColor = Color(0x3DFFFFFF),
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent,
+            ),
+            modifier = Modifier.fillMaxWidth().height(30.dp),
+        )
     }
 }
 
@@ -835,11 +1057,12 @@ private fun ReaderMenu(
 private fun Chip(label: String, active: Boolean, onClick: () -> Unit) {
     Text(
         label,
-        color = if (active) Color.White else BukaColors.Text,
+        color = if (active) Color.White else Color(0xD9FFFFFF),
         fontSize = BukaTextSizes.Info,
+        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (active) BukaColors.Emphasize else Color(0x33FFFFFF))
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (active) BukaColors.Emphasize else Color(0x26FFFFFF))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
     )

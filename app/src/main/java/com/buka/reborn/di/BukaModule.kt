@@ -26,7 +26,7 @@ object BukaModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): BukaDatabase =
         Room.databaseBuilder(context, BukaDatabase::class.java, "buka_reborn.db")
-            .addMigrations(BukaDatabase.MIGRATION_1_2)
+            .addMigrations(BukaDatabase.MIGRATION_1_2, BukaDatabase.MIGRATION_2_3)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
 
@@ -40,10 +40,20 @@ object BukaModule {
     ): ImageLoader {
         val client = BukaSslSocketFactory.newOkHttpClientBuilder()
             .addInterceptor { chain ->
-                val req = chain.request().newBuilder()
-                    .header("User-Agent", CopyProtocol.USER_AGENT)
-                    .header("referer", CopyProtocol.REFERER)
-                    .build()
+                val original = chain.request()
+                val host = original.url.host
+                val req = when {
+                    // 哔哩轻小说封面 / 正文图床：复刻 App WebView 指纹
+                    host.endsWith("bilinovel.net") || host == "telegra.ph" || host.endsWith("readpai.com") ->
+                        original.newBuilder()
+                            .header("User-Agent", com.buka.reborn.data.remote.bili.BiliNovelClient.USER_AGENT)
+                            .header("referer", com.buka.reborn.data.remote.bili.BiliNovelClient.BASE + "/")
+                            .build()
+                    else -> original.newBuilder()
+                        .header("User-Agent", CopyProtocol.USER_AGENT)
+                        .header("referer", CopyProtocol.REFERER)
+                        .build()
+                }
                 chain.proceed(req)
             }
             .connectTimeout(15, TimeUnit.SECONDS)

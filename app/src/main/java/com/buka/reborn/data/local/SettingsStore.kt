@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -74,7 +75,75 @@ class SettingsStore @Inject constructor(@ApplicationContext context: Context) {
     /** 书架排序方式，默认按作品更新时间 */
     val shelfSort: Flow<String> = store.data.map { it[SHELF_SORT] ?: com.buka.reborn.domain.model.ShelfSort.UPDATED.value }
 
+    /** 搜索历史：最新在前，最多 12 条 */
+    val searchHistory: Flow<List<String>> = store.data.map { p ->
+        p[SEARCH_HISTORY].orEmpty()
+            .split(SEARCH_HISTORY_SEP)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+    }
+
+    /** 全局主题：system / light / dark */
+    val themeMode: Flow<String> = store.data.map { it[THEME_MODE] ?: "system" }
+
+    suspend fun saveThemeMode(value: String) = store.edit { it[THEME_MODE] = value }
+
+    /** 书架自定义分组名（不含默认的「未分组」空串） */
+    val shelfGroups: Flow<List<String>> = store.data.map { p ->
+        p[SHELF_GROUPS].orEmpty()
+            .split(SHELF_GROUP_SEP)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+    }
+
+    suspend fun addShelfGroup(name: String) {
+        val n = name.trim()
+        if (n.isEmpty()) return
+        store.edit { p ->
+            val old = p[SHELF_GROUPS].orEmpty()
+                .split(SHELF_GROUP_SEP)
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+            if (old.none { it == n }) p[SHELF_GROUPS] = (old + n).joinToString(SHELF_GROUP_SEP)
+        }
+    }
+
+    /** 已点赞评论 id 集合（本地持久化） */
+    val likedComments: Flow<Set<String>> = store.data.map { it[LIKED_COMMENTS].orEmpty() }
+
+    suspend fun toggleCommentLike(id: String): Boolean {
+        if (id.isBlank()) return false
+        var liked = false
+        store.edit { p ->
+            val old = p[LIKED_COMMENTS].orEmpty()
+            val next = if (id in old) {
+                liked = false
+                old - id
+            } else {
+                liked = true
+                old + id
+            }
+            p[LIKED_COMMENTS] = next
+        }
+        return liked
+    }
+
     suspend fun saveShelfSort(value: String) = store.edit { it[SHELF_SORT] = value }
+
+    suspend fun addSearchHistory(query: String) {
+        val q = query.trim()
+        if (q.isEmpty()) return
+        store.edit { p ->
+            val old = p[SEARCH_HISTORY].orEmpty()
+                .split(SEARCH_HISTORY_SEP)
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+            val next = (listOf(q) + old.filter { !it.equals(q, ignoreCase = true) }).take(12)
+            p[SEARCH_HISTORY] = next.joinToString(SEARCH_HISTORY_SEP)
+        }
+    }
+
+    suspend fun clearSearchHistory() = store.edit { it[SEARCH_HISTORY] = "" }
 
     suspend fun savePseudoId(value: String) = store.edit { it[PSEUDO_ID] = value }
     suspend fun saveToken(value: String) = store.edit { it[TOKEN] = value }
@@ -135,5 +204,11 @@ class SettingsStore @Inject constructor(@ApplicationContext context: Context) {
         private val USERNAME = stringPreferencesKey("username")
         private val AVATAR = stringPreferencesKey("avatar")
         private val SHELF_SORT = stringPreferencesKey("shelf_sort")
+        private val SEARCH_HISTORY = stringPreferencesKey("search_history")
+        private const val SEARCH_HISTORY_SEP = "\u0001"
+        private val THEME_MODE = stringPreferencesKey("theme_mode")
+        private val SHELF_GROUPS = stringPreferencesKey("shelf_groups")
+        private const val SHELF_GROUP_SEP = "\u0002"
+        private val LIKED_COMMENTS = stringSetPreferencesKey("liked_comments")
     }
 }

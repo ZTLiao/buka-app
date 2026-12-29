@@ -1,0 +1,65 @@
+package com.buka.reborn.data.remote.bili
+
+/**
+ * 哔哩轻小说（www.bilinovel.net）免登录资源模型。
+ * 字段命名对齐站点页面结构，由 BiliNovelParser 从 HTML 解析而来。
+ */
+
+/** 书籍卡片（文库 / 排行 / 搜索 / 首页共用） */
+data class BiliBookCard(
+    val aid: String,
+    val title: String,
+    val cover: String = "",
+    val author: String = "",
+    val brief: String = "",
+    val score: String = "",
+)
+
+/** 书籍详情 */
+data class BiliBookDetail(
+    val aid: String,
+    val title: String,
+    val cover: String = "",
+    val author: String = "",
+    val status: String = "",
+    val brief: String = "",
+    val lastChapter: String = "",
+    val lastChapterUrl: String = "",
+    val updatedAt: Long = 0L,
+)
+
+/** 目录页：卷 + 卷下章节 */
+data class BiliCatalog(
+    val volumes: List<BiliVolume>,
+)
+
+data class BiliVolume(
+    /** 卷页地址 /novel/{aid}/vol_{vid}.html，作为章节 uuid 键 */
+    val volumeUrl: String,
+    val name: String,
+    val chapters: List<BiliChapterLink>,
+)
+
+data class BiliChapterLink(
+    /** 章节地址 /novel/{aid}/{cid}.html */
+    val url: String,
+    val name: String,
+)
+
+/** 章节正文页 */
+data class BiliChapterPage(
+    val chapterId: String,
+    val title: String,
+    val paragraphs: List<String>,
+    val imageUrls: List<String>,
+    val prevUrl: String = "",
+    val nextUrl: String = "",
+)
+
+/** 章评列表（/comment/php/api.php?action=get_list） */
+data class BiliComment(
+    val author: String,
+    val content: String,
+    val time: String,
+    val likes: Int = 0,
+)

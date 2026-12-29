@@ -1,0 +1,156 @@
+package com.buka.reborn.data.remote.bili
+
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.FormBody
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import java.util.concurrent.TimeUnit
+import java.util.regex.Pattern
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * 哔哩轻小说（www.bilinovel.net）免登录资源网关。
+ *
+ * 复刻逆向项目（bili-lightnovel-re / docs/03-免登录资源接口.md）实测指纹：
+ *  - UA 必须是字面量 "Chrome (Android)"（WebView 原样下发）
+ *  - 全局单线程顺序、最小请求间隔 ≥ 1s，避免触发 Cloudflare challenge / 搜索验证码
+ *  - 首次先 GET 任一 200 页面拿 cf_clearance Cookie，AJAX 复用同一 CookieJar
+ *  - 正文图床 telegra.ph 带 Referer
+ */
+@Singleton
+class BiliNovelClient @Inject constructor() {
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private val cookieJar = BiliCookieJar()
+
+    private val client: OkHttpClient = OkHttpClient.Builder()
+        .cookieJar(cookieJar)
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .writeTimeout(20, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
+
+    private val throttle = Mutex()
+    private var lastRequestAt = 0L
+
+    /** 单主机顺序限速：Cloudflare 高频会从 200 变 403 / challenge */
+    private suspend fun acquire() {
+        throttle.withLock {
+            val wait = MIN_INTERVAL_MS - (System.currentTimeMillis() - lastRequestAt)
+            if (wait > 0) Thread.sleep(wait)
+            lastRequestAt = System.currentTimeMillis()
+        }
+    }
+
+    private fun buildRequest(url: String, referer: String? = null): Request =
+        Request.Builder()
+            .url(url)
+            .header("User-Agent", USER_AGENT)
+            .header("Accept-Language", "zh-CN,zh;q=0.9")
+            .apply { referer?.let { header("Referer", it) } }
+            .get()
+            .build()
+
+    /** 拉取 HTML 文本（已按 UTF-8 解码） */
+    suspend fun fetchHtml(path: String, referer: String? = null): String {
+        acquire()
+        val url = BASE + path
+        client.newCall(buildRequest(url, referer)).execute().use { resp ->
+            if (!resp.isSuccessful) throw BiliException(resp.code, "HTTP ${resp.code}")
+            val body = resp.body?.bytes() ?: throw BiliException(-1, "empty body")
+            return String(body, Charsets.UTF_8)
+        }
+    }
+
+    /** 拉取任意字节（封面 / 正文图床），供 Coil 之外直接读写 */
+    suspend fun fetchBytes(url: String, referer: String? = null): ByteArray {
+        acquire()
+        client.newCall(
+            Request.Builder()
+                .url(url)
+                .header("User-Agent", USER_AGENT)
+                .apply { referer?.let { header("Referer", it) } }
+                .get()
+                .build(),
+        ).execute().use { resp ->
+            if (!resp.isSuccessful) throw BiliException(resp.code, "HTTP ${resp.code}")
+            return resp.body?.bytes() ?: throw BiliException(-1, "empty body")
+        }
+    }
+
+    /** 章评列表 AJAX（form POST，需 X-Requested-With + Referer） */
+    suspend fun fetchComments(cid: String, aid: String, pageSize: Int, page: Int): List<BiliComment> {
+        acquire()
+        val form = FormBody.Builder()
+            .add("cmtid", cid)
+            .add("catid", aid)
+            .add("pageSize", pageSize.toString())
+            .add("page", page.toString())
+            .add("query", "hot")
+            .add("targetId", "0")
+            .build()
+        val req = Request.Builder()
+            .url("$BASE/comment/php/api.php?action=get_list")
+            .header("User-Agent", USER_AGENT)
+            .header("X-Requested-With", "XMLHttpRequest")
+            .header("Referer", "$BASE/novel/$aid/$cid.html")
+            .header("Accept", "application/json, text/javascript, */*; q=0.01")
+            .post(form)
+            .build()
+        client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) throw BiliException(resp.code, "HTTP ${resp.code}")
+            val raw = resp.body?.string().orEmpty()
+            return parseComments(raw)
+        }
+    }
+
+    private fun parseComments(raw: String): List<BiliComment> = runCatching {
+        val root = json.parseToJsonElement(raw).jsonObject
+        val data = root["data"]?.jsonArray ?: return@runCatching emptyList()
+        data.mapNotNull { el ->
+            val obj = el as? JsonObject ?: return@mapNotNull null
+            BiliComment(
+                author = (obj["plusername"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
+                content = stripHtml((obj["saytext"] as? JsonPrimitive)?.contentOrNull.orEmpty()),
+                time = (obj["formattime"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
+                likes = (obj["zcnum"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0,
+            )
+        }
+    }.getOrDefault(emptyList())
+
+    /** 去掉 <p> 正文里残留的 HTML 标签 / 实体，只留纯文本 */
+    private fun stripHtml(raw: String): String {
+        if (raw.isBlank()) return raw
+        return raw
+            .replace(Regex("<br\\s*/?>"), "\n")
+            .replace(Regex("<[^>]+>"), "")
+            .replace("&nbsp;", " ")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&amp;", "&")
+            .replace("&quot;", "\"")
+            .trim()
+    }
+
+    companion object {
+        const val BASE = "https://www.bilinovel.net"
+        const val USER_AGENT = "Chrome (Android)"
+        private const val MIN_INTERVAL_MS = 1000L
+    }
+}
+
+class BiliException(val code: Int, message: String) : Exception(message)

@@ -12,6 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import okhttp3.CipherSuite
 import okhttp3.ConnectionSpec
 import okhttp3.Dispatcher
@@ -107,6 +108,10 @@ class CopyApiClient @Inject constructor(
         cooldownUntil = maxOf(cooldownUntil, System.currentTimeMillis() + durationMs)
     }
 
+    /** 判断 210 提示是否属于风控 / 频率限制，而非普通业务错误 */
+    private fun isRiskMessage(message: String): Boolean =
+        listOf("风控", "频繁", "风险", "过快", "稍后再试", "反破解", "异常").any { message.contains(it) }
+
     /** 执行带语义校验的 API 调用；账号请求只走当前账号节点一轮 */
     suspend fun <T> request(
         authenticated: Boolean = false,
@@ -141,8 +146,11 @@ class CopyApiClient @Inject constructor(
                 val envelope = response.body()
                     ?: throw IllegalStateException("empty response body")
                 if (envelope.code != 200) {
-                    // 210 为上游反破解/参数风控，禁止换节点重试，直接进入冷却
-                    if (envelope.code == 210) enterCooldown(RISK_COOLDOWN_MS)
+                    // 210 既可能是业务错误（账号密码错误 / 用户名被占用）也可能是上游风控，
+                    // 只有文案明确指向风控/频繁时才进入冷却，避免普通输入错误锁死 5 分钟
+                    if (envelope.code == 210 && isRiskMessage(envelope.message.orEmpty())) {
+                        enterCooldown(RISK_COOLDOWN_MS)
+                    }
                     throw CopyApiException(envelope.code, envelope.message.orEmpty())
                 }
                 val results = envelope.results
@@ -163,11 +171,64 @@ class CopyApiClient @Inject constructor(
         throw lastError ?: CopyApiException(-1, "无可用 API 节点")
     }
 
-    /** 构造 POST 表单：业务字段在前，公共参数在后，URL-encoded */
+    /**
+     * 执行请求，但允许成功响应缺少 results（部分写接口如发表评论 code=200 时 results 为空）。
+     * 仅校验 HTTP 状态与业务 code == 200。
+     */
+    suspend fun requestUnit(
+        authenticated: Boolean = false,
+        invoke: suspend (CopyService) -> Response<ApiEnvelope<JsonElement>>,
+    ) {
+        waitForSlot()
+        val candidates = nodeManager.candidatesFor(authenticated).take(if (authenticated) 1 else MAX_ANON_CANDIDATES)
+        var lastError: Exception? = null
+        for (host in candidates) {
+            try {
+                nodeManager.promote(host, authenticated)
+                val response = invoke(serviceFor(host))
+                if (response.code() == 401) {
+                    CopyProtocol.setToken(null)
+                    cookieJar.clear()
+                    settings.saveToken("")
+                    settings.saveUsername("")
+                    throw CopyApiException(401, "登录已过期，请重新登录", 401)
+                }
+                if (response.code() == 403 || response.code() == 429) {
+                    enterCooldown(RISK_COOLDOWN_MS)
+                    throw CopyApiException(response.code(), "访问受限，请稍后重试", response.code())
+                }
+                if (!response.isSuccessful) {
+                    lastError = CopyApiException(response.code(), "HTTP ${response.code()}", response.code())
+                    nodeManager.demote(host)
+                    if (response.code() in 500..599) continue
+                    break
+                }
+                val envelope = response.body() ?: throw IllegalStateException("empty response body")
+                if (envelope.code != 200) {
+                    if (envelope.code == 210 && isRiskMessage(envelope.message.orEmpty())) {
+                        enterCooldown(RISK_COOLDOWN_MS)
+                    }
+                    throw CopyApiException(envelope.code, envelope.message.orEmpty())
+                }
+                nodeManager.promote(host, authenticated)
+                return
+            } catch (e: CopyApiException) {
+                throw e
+            } catch (e: Exception) {
+                lastError = e
+                nodeManager.demote(host)
+            }
+        }
+        throw lastError ?: CopyApiException(-1, "无可用 API 节点")
+    }
+
+    /** 构造 POST 表单：业务字段在前，公共参数在后（已在业务字段声明的同名键不重复追加） */
     fun form(vararg fields: Pair<String, String>): RequestBody {
         val builder = FormBody.Builder()
         fields.forEach { (k, v) -> builder.add(k, v) }
-        CopyProtocol.commonFormFields().forEach { (k, v) -> builder.add(k, v) }
+        CopyProtocol.commonFormFields()
+            .filterKeys { key -> fields.none { it.first == key } }
+            .forEach { (k, v) -> builder.add(k, v) }
         return builder.build()
     }
 

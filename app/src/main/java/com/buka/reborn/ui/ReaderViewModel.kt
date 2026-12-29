@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.buka.reborn.data.local.ReaderSettings
 import com.buka.reborn.data.local.SettingsStore
 import com.buka.reborn.data.repository.BukaRepository
+import com.buka.reborn.domain.model.ChapterItem
 import com.buka.reborn.domain.model.ContentKind
 import com.buka.reborn.domain.model.MangaReaderPage
 import com.buka.reborn.domain.model.NovelTextPage
@@ -34,6 +35,9 @@ data class ReaderUiState(
     val error: String? = null,
     /** 上次阅读位置（页码 / 段落序号），加载完成后填充，供界面恢复位置 */
     val restorePage: Int = 0,
+    /** 全部章节（供阅读器目录抽屉跳转） */
+    val chapters: List<ChapterItem> = emptyList(),
+    val chaptersLoading: Boolean = false,
 )
 
 @HiltViewModel
@@ -62,6 +66,18 @@ class ReaderViewModel @Inject constructor(
                 .collect { s -> _ui.update { it.copy(settings = s) } }
         }
         load(_ui.value.chapterUuid)
+        loadChapterList()
+    }
+
+    /** 加载整部作品的章节目录（目录抽屉用，失败静默，不影响正文阅读） */
+    fun loadChapterList() = viewModelScope.launch {
+        val state = _ui.value
+        if (state.pathWord.isBlank() || state.chaptersLoading) return@launch
+        _ui.update { it.copy(chaptersLoading = true) }
+        val list = runCatching {
+            withContext(Dispatchers.IO) { repo.allChapters(state.kind, state.pathWord) }
+        }.getOrDefault(emptyList())
+        _ui.update { it.copy(chapters = list, chaptersLoading = false) }
     }
 
     fun load(uuid: String) = viewModelScope.launch {
@@ -76,7 +92,13 @@ class ReaderViewModel @Inject constructor(
                 val progress = runCatching { repo.readingProgress(state.kind, state.pathWord) }.getOrNull()
                 val sameChapter = progress?.chapterUuid == uuid
                 if (state.kind == ContentKind.COMIC) {
-                    val page = repo.chapterContent(state.pathWord, uuid)
+                    // 已下载完成的章节优先走本地图片，无网络也能离线阅读
+                    val local = runCatching { repo.localChapter(state.pathWord, uuid) }.getOrNull()
+                    val page = if (local != null) {
+                        MangaReaderPage(images = local.images, chapterTitle = local.chapterName)
+                    } else {
+                        repo.chapterContent(state.pathWord, uuid)
+                    }
                     val restore = if (sameChapter) (progress?.page ?: 0).coerceAtLeast(0) else 0
                     _ui.update { it.copy(manga = page, restorePage = restore) }
                     repo.recordHistory(

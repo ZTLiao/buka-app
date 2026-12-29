@@ -26,6 +26,7 @@ data class FavoriteEntity(
     val updateAt: Long = 0L,               // 作品更新时间（远端），0 = 未知
     val addedAt: Long = 0L,                // 收藏时间
     val updatedAt: Long = 0L,              // 本地记录最后写入时间
+    val groupName: String = "",            // 书架分组名，空串 = 未分组
 )
 
 @Entity(tableName = "history")
@@ -72,6 +73,10 @@ interface BukaDao {
     @Query("DELETE FROM favorites WHERE key = :key")
     suspend fun deleteFavorite(key: String)
 
+    /** 批量移动收藏到指定分组（group = "" 表示移出分组） */
+    @Query("UPDATE favorites SET groupName = :group WHERE key IN (:keys)")
+    suspend fun moveFavorites(keys: List<String>, group: String)
+
     @Query("SELECT * FROM history ORDER BY updatedAt DESC")
     fun history(): Flow<List<HistoryEntity>>
 
@@ -92,11 +97,14 @@ interface BukaDao {
 
     @Query("DELETE FROM downloads WHERE chapterUuid = :chapterUuid")
     suspend fun deleteDownload(chapterUuid: String)
+
+    @Query("SELECT * FROM downloads WHERE chapterUuid = :chapterUuid LIMIT 1")
+    suspend fun downloadByUuid(chapterUuid: String): DownloadEntity?
 }
 
 @Database(
     entities = [FavoriteEntity::class, HistoryEntity::class, DownloadEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class BukaDatabase : RoomDatabase() {
@@ -111,6 +119,13 @@ abstract class BukaDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE favorites ADD COLUMN updateAt INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE favorites ADD COLUMN addedAt INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("UPDATE favorites SET addedAt = updatedAt WHERE addedAt = 0")
+            }
+        }
+
+        /** v2 → v3：收藏增加书架分组字段，旧数据默认未分组 */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE favorites ADD COLUMN groupName TEXT NOT NULL DEFAULT ''")
             }
         }
     }

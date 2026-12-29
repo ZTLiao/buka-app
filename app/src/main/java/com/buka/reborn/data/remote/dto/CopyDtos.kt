@@ -161,8 +161,39 @@ data class SearchRowDto(
     val author: JsonElement? = null,
     val brief: String? = null,
     val last_chapter: String? = null,
+    /** 浏览记录（/member/browse/comics|books）返回的最近阅读章节 */
+    val last_chapter_id: String? = null,
+    val last_chapter_name: String? = null,
     val total: Int? = null,
+    val popular: Int? = null,
+    val datetime_updated: String? = null,
+    val status: JsonElement? = null,
+    val theme: List<JsonElement>? = null,
+    val last_browse_id: String? = null,
+    val last_browse_name: String? = null,
+    val last_browse: JsonElement? = null,
+    val datetime_browse: String? = null,
 ) {
+    /** 云端浏览记录中的上次阅读章节（uuid / 名称），兼容 last_browse / last_chapter 两种字段 */
+    val browseChapterUuid: String
+        get() = last_browse_id.orEmpty().ifBlank { last_chapter_id.orEmpty() }.ifBlank {
+            when (val b = last_browse) {
+                is JsonObject -> (b["uuid"] as? JsonPrimitive)?.content
+                    ?: (b["chapter_uuid"] as? JsonPrimitive)?.content
+                    ?: (b["id"] as? JsonPrimitive)?.content.orEmpty()
+                is JsonPrimitive -> b.content
+                else -> ""
+            }
+        }
+    val browseChapterName: String
+        get() = last_browse_name.orEmpty().ifBlank { last_chapter_name.orEmpty() }.ifBlank {
+            when (val b = last_browse) {
+                is JsonObject -> (b["name"] as? JsonPrimitive)?.content.orEmpty()
+                is JsonPrimitive -> b.content
+                else -> ""
+            }
+        }
+
     val authorText: String get() = when (author) {
         is JsonPrimitive -> author.content
         is JsonArray -> author.joinToString("、") { ((it as? JsonObject)?.get("name") as? JsonPrimitive)?.content.orEmpty() }
@@ -314,7 +345,7 @@ data class NetworkResultDto(
 @Serializable
 data class CommentDto(
     val uuid: String? = null,
-    val id: Int? = null,
+    val id: JsonElement? = null,
     val content: String? = null,
     val comment: String? = null,
     val user_name: String? = null,
@@ -323,11 +354,31 @@ data class CommentDto(
     val create_at: String? = null,
     val like_count: Int? = null,
     val count: Int? = null,
+    val parent_id: JsonElement? = null,
+    val reply_id: JsonElement? = null,
+    val parent_user_name: String? = null,
+    val reply_user_name: String? = null,
+    val datetime_reply: String? = null,
+    val children: List<CommentDto>? = null,
+    val replies: List<CommentDto>? = null,
+    val reply_list: List<CommentDto>? = null,
+    val is_like: Boolean? = null,
+    val has_like: Boolean? = null,
 ) {
     val displayContent: String get() = comment ?: content.orEmpty()
     val displayAuthor: String get() = user_name ?: ""
     val displayTime: String get() = create_at ?: datetime_created.orEmpty()
     val displayLikes: Int get() = count ?: like_count ?: 0
+    val displayId: String
+        get() = when (val v = id) {
+            is JsonPrimitive -> v.content
+            else -> ""
+        }
+    val displayReplyTo: String
+        get() = parent_user_name?.takeIf { it.isNotBlank() }
+            ?: reply_user_name?.takeIf { it.isNotBlank() }.orEmpty()
+    val displayReplies: List<CommentDto>
+        get() = (children ?: replies ?: reply_list).orEmpty()
 }
 
 @Serializable

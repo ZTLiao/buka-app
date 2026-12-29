@@ -40,8 +40,16 @@ X-Auth-Timestamp, X-Auth-Signature
 `tapString` 取自原版 APK 公共签名证书 DER 的 MD5（`3af08590311032efe0660550a0563a53`），
 不是用户私钥。**未登录时不会发送 `authorization` 头**——带上空的该头会导致部分接口返回 210 反破解。
 
-POST 表单先写业务字段，再追加 `CopyProtocol.commonFormFields()` 公共参数；密码编码为
-`Base64(password + "-" + salt)`，salt 随机（见 `CopyProtocol.encodePassword`）。
+POST 表单先写业务字段，再追加 `CopyProtocol.commonFormFields()` 公共参数。
+
+密码编码分两种：
+
+- **登录** `/api/v3/login`：`Base64(password + "-" + salt)`，salt 随机（见 `CopyProtocol.encodePassword`）；
+- **注册** `/api/v3/register`：`password` 为明文，并附带 `source=freeSite`；若注册响应不含 `token`，
+  客户端会自动再调用一次登录接口获取 token。
+
+> 注意：`210` 属于业务错误（反破解 / 风控提示），不应按网络错误处理；早期版本误把它当成
+> 节点故障触发 5 分钟冷却，已在 1.1.0 修复。
 
 ## 3. 网关策略（`CopyApiClient`）
 
@@ -80,9 +88,31 @@ ClientHello 与 Android 系统 TLS 差异很大。为了和原版一致，本项
 
 ## 5. 内容与账号
 
-- 漫画：`/api/v3/comic2/{path_word}`、`/api/v3/comic/{path_word}/group/...`、章节内容 `/api/v3/comic/{path_word}/chapter/{uuid}`；
-- 轻小说：`/api/v3/book2/{path_word}`、卷列表与卷内容（正文 TXT 走 CDN，按卷声明的编码 GBK/UTF-8 解码）；
-- 收藏：`/api/v3/user/collect/...`；浏览记录：`/api/v3/user/browse/...`；
-- 图片与 TXT 走 CDN，不带 `authorization`，仅带统一 UA 与 referer。
+### 漫画 / 轻小说
+
+| 能力 | 接口 |
+| --- | --- |
+| 漫画详情 | `GET /api/v3/comic2/{path_word}`（含 `groups` / `suggestion` / `is_collect`） |
+| 章节列表 / 内容 | `GET /api/v3/comic/{path_word}/group/{group}/chapters`、`/api/v3/comic/{path_word}/chapter2/{uuid}` |
+| 漫画搜索 | `GET /api/v3/search/comic?q=&q_type=&limit=&offset=&_update=true` |
+| 漫画列表 / 分类 | `GET /api/v3/comics?theme=&ordering=&limit=&offset=` |
+| 题材计数 | `GET /api/v3/theme/comic/count` |
+| 更新 / 排行 / 推荐 | `GET /api/v3/update/newest`、`/api/v3/ranks`、`/api/v3/recs` |
+| 轻小说 | 哔哩轻小说站点 HTML 解析（列表 / 搜索 / 详情 / 目录 / 正文），见 `data/remote/bili/` |
+
+> 注意：搜索接口与 `/api/v3/comics` 列表项目前都不返回连载状态 / 题材（实测），
+> 状态与题材筛选在客户端按需通过详情补齐并缓存；`finished` 参数不会被服务端识别。
+
+### 账号 / 收藏 / 阅读进度
+
+| 能力 | 接口 / 字段 |
+| --- | --- |
+| 会员信息 / 修改资料 | `GET /api/v3/member/info`、`POST /api/v3/member/update/info`（`nickname` / `avatar`） |
+| 收藏列表 / 收藏操作 | `GET /api/v3/member/collect/comics\|books`、`POST /api/v3/member/collect/comic\|book` |
+| 云端浏览记录（阅读进度） | `GET /api/v3/member/browse/comics\|books`，行内含 `last_chapter_id` / `last_chapter_name` |
+| 评论列表 / 发表评论 | `GET /api/v3/comments?comic_id=`、`POST /api/v3/member/comment`（回复附带 `reply_id` / `parent_id`） |
+| 头像上传 | `POST /api/v3/upload/image/`（multipart 字段 `image`，实测当前服务端返回 404，客户端已做本地兜底） |
+
+图片与 TXT 走 CDN，不带 `authorization`，仅带统一 UA 与 referer。
 
 字段含义与解析见 `CopyDtos.kt`，容错细节见 `BukaRepository.kt`。

@@ -9,14 +9,24 @@ import com.buka.reborn.data.local.HistoryEntity
 import com.buka.reborn.data.local.SettingsStore
 import com.buka.reborn.data.remote.CopyApiClient
 import com.buka.reborn.data.remote.CopyService
+import com.buka.reborn.data.remote.bili.BiliNovelClient
+import com.buka.reborn.data.remote.bili.BiliNovelParser
 import com.buka.reborn.data.remote.dto.*
 import com.buka.reborn.data.remote.protocol.CopyProtocol
 import com.buka.reborn.domain.model.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.nio.charset.Charset
@@ -28,9 +38,12 @@ import javax.inject.Singleton
  * 并维护本地收藏、阅读历史与下载记录。
  */
 @Singleton
+private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
 class BukaRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: CopyApiClient,
+    private val bili: BiliNovelClient,
     private val dao: BukaDao,
     private val settings: SettingsStore,
 ) {
@@ -63,67 +76,375 @@ class BukaRepository @Inject constructor(
                     .list.orEmpty().mapNotNull { it.toShelfItem(ContentKind.COMIC) }
             }
 
+    /**
+     * 热门连载（首页 section）：人气榜。
+     * （已移除时间维度筛选胶囊，对齐原版首屏体验）
+     */
     suspend fun hot(offset: Int = 0): List<ShelfItem> =
-        api.request { it.ranks(limit = 21, offset = offset) }
+        api.request { it.ranks(dateType = null, limit = 21, offset = offset) }
             .list.orEmpty().mapNotNull { it.toShelfItem(ContentKind.COMIC) }
 
-    suspend fun recent(offset: Int = 0): List<ShelfItem> =
-        api.request { it.newestUpdates(limit = 21, offset = offset) }
-            .list.orEmpty().mapNotNull { it.toShelfItem(ContentKind.COMIC) }
-
-    suspend fun novels(offset: Int = 0): List<ShelfItem> =
-        api.request { it.books(limit = 21, offset = offset, ordering = "-datetime_updated") }
-            .list.orEmpty().mapNotNull { it.toShelfItem(ContentKind.NOVEL) }
-
-    suspend fun search(kind: ContentKind, query: String, offset: Int = 0): List<ShelfItem> {
-        val q = query.trim()
-        if (q.isBlank()) return emptyList()
-        val rows = if (kind == ContentKind.COMIC) {
-            api.request { it.searchComic(query = q, limit = 20, offset = offset) }.list.orEmpty()
-        } else {
-            api.request { it.searchBooks(query = q, limit = 20, offset = offset) }.list.orEmpty()
-        }
-        return rows.mapNotNull { it.toShelfItem(kind) }
+    /**
+     * 轻小说列表（首页文库 tab / 排行榜轻小说）：来自哔哩轻小说（免登录）。
+     *  - novels(offset)：文库最新入库 / 最近更新，每页 30 本
+     *  - ranking(NOVEL, period)：映射到站点榜类型
+     */
+    suspend fun novels(offset: Int = 0): List<ShelfItem> {
+        val page = offset / BILI_PAGE_SIZE + 1
+        val html = bili.fetchHtml("/wenku/lastupdate_0_0_0_0_0_0_0_0_${page}_0.html")
+        return BiliNovelParser.parseBookList(html).map { it.toShelfItem() }
     }
 
-    suspend fun detail(kind: ContentKind, pathWord: String): DetailPage {
-        return if (kind == ContentKind.COMIC) {
-            val result = api.request(
-                validate = { dto ->
-                    val comic = dto.comic
-                    comic != null && comic.path_word == pathWord && !comic.uuid.isNullOrBlank()
-                },
-            ) { it.comicDetail2(pathWord) }
-            val comic = result.comic!!
-            val groups = result.groupList.map {
-                ChapterGroup(it.path, it.name.orEmpty(), it.count ?: 0)
-            }
-            val firstGroup = groups.firstOrNull()?.pathWord ?: "default"
-            val chapters = runCatching {
-                api.request { it.groupChapters(pathWord, firstGroup, limit = 100, offset = 0) }
-                    .list.orEmpty()
-            }.getOrDefault(emptyList()).map { it.toChapter(firstGroup) }
-            DetailPage(comic.toShelfItem(ContentKind.COMIC), groups, chapters, result.is_collect == true)
+    /**
+     * 排行榜（对齐拷贝漫画 App）：
+     *  - 漫画 type=1，轻小说 type=5（走 CopyManga）
+     *  - 轻小说额外映射到哔哩轻小说站点榜：day/week/month/total × 男/女/全部
+     */
+    suspend fun ranking(
+        kind: ContentKind,
+        period: String,
+        audience: String?,
+        offset: Int = 0,
+    ): List<ShelfItem> {
+        if (kind == ContentKind.NOVEL) {
+            val rankType = biliRankType(period, audience)
+            val page = offset / BILI_PAGE_SIZE + 1
+            val html = bili.fetchHtml("/topfull/$rankType/$page.html")
+            return BiliNovelParser.parseBookList(html).map { it.toShelfItem() }
+        }
+        return api.request {
+            it.ranks(type = 1, dateType = period, audienceType = audience, limit = 21, offset = offset)
+        }.list.orEmpty().mapNotNull { it.toShelfItem(ContentKind.COMIC) }
+    }
+
+    /** period(day/week/month/total) × audience(male/female/null) → bilinovel topfull 榜类型段 */
+    private fun biliRankType(period: String, audience: String?): String = when (period) {
+        "day" -> if (audience == "male") "weekvisit" else if (audience == "female") "weekflower" else "weekvisit"
+        "month" -> "monthvisit"
+        "total" -> "postdate"
+        else -> "lastupdate"
+    }
+
+    /**
+     * 最近更新（首页 section）：
+     *  - theme 为空时走 /update/newest（服务端追更流）
+     *  - theme 非空时走 /comics?ordering=-datetime_updated&theme=xxx（对齐拷贝漫画"最近更新+题材筛选"）
+     */
+    suspend fun recent(offset: Int = 0, theme: String? = null): List<ShelfItem> {
+        val rows = if (theme.isNullOrBlank()) {
+            api.request { it.newestUpdates(limit = 21, offset = offset) }.list.orEmpty()
         } else {
-            val result = api.request(
-                validate = { dto ->
-                    val book = dto.book
-                    book != null && book.path_word == pathWord && !book.uuid.isNullOrBlank()
-                },
-            ) { it.bookDetail(pathWord) }
-            val book = result.book!!
-            val volumes = runCatching { api.request { it.bookVolumes(pathWord) } }
-                .getOrDefault(VolumeListDto())
-            val chapters = volumes.list.orEmpty().mapIndexed { idx, v ->
-                ChapterItem(
-                    uuid = v.id.orEmpty(),
-                    name = v.name.orEmpty(),
-                    ordered = idx.toDouble(),
-                    size = v.chapter_count ?: v.size ?: 0,
+            api.request {
+                it.comics(limit = 21, offset = offset, ordering = "-datetime_updated", theme = theme)
+            }.list.orEmpty()
+        }
+        return rows.mapNotNull { it.toShelfItem(ContentKind.COMIC) }
+    }
+
+    /** 漫画题材列表（/api/v3/theme/comic/count），按作品数排序；分页拉取全部题材（最近更新多分类） */
+    suspend fun comicThemes(limit: Int = Int.MAX_VALUE): List<ThemeItem> = runCatching {
+        val out = mutableListOf<ThemeItem>()
+        val pageSize = 100
+        var offset = 0
+        while (true) {
+            val dto = api.request { it.themeCount("comic", limit = pageSize, offset = offset) }
+            val page = dto.list.orEmpty().mapNotNull { el ->
+                val obj = el as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+                val name = (obj["name"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@mapNotNull null
+                val pathWord = (obj["path_word"] as? kotlinx.serialization.json.JsonPrimitive)?.content.orEmpty()
+                val count = (obj["count"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() ?: 0
+                ThemeItem(name = name, pathWord = pathWord, count = count)
+            }
+            out += page
+            offset += pageSize
+            if (page.size < pageSize || out.size >= 1000) break
+        }
+        out.sortedByDescending { it.count }.take(limit)
+    }.getOrDefault(emptyList())
+
+    /**
+     * 搜索 / 分类筛选：
+     *  - 漫画有筛选且关键词为空时走 /api/v3/comics（服务端题材 / 状态 / 排序）
+     *  - 漫画关键词搜索走 /api/v3/search/comic，并按题材 / 状态 / 排序做本地过滤与排序
+     *  - 轻小说走哔哩轻小说搜索，支持本地排序
+     * 返回 [SearchPage]：items 为过滤后的条目，rawCount 为该页服务端原始条数（分页游标用）。
+     */
+    suspend fun search(
+        kind: ContentKind,
+        query: String,
+        offset: Int = 0,
+        theme: String? = null,
+        finished: Boolean? = null,
+        ordering: String? = null,
+        themeName: String? = null,
+    ): SearchPage {
+        val q = query.trim()
+        if (kind == ContentKind.NOVEL) {
+            if (q.isBlank()) return SearchPage()
+            val page = offset / BILI_PAGE_SIZE + 1
+            val html = runCatching {
+                bili.fetchHtml("/search.html?searchkey=${java.net.URLEncoder.encode(q, "UTF-8")}&page=$page")
+            }.getOrDefault("")
+            // 搜索命中验证码页时，parseBookList 返回空，上层按"无结果/被风控"展示
+            val raw = BiliNovelParser.parseBookList(html).map { it.toShelfItem() }
+            return SearchPage(
+                items = sortShelfItems(raw.filterShelf(finished), ordering),
+                rawCount = raw.size,
+            )
+        }
+        if (q.isBlank()) {
+            val hasFilter = !theme.isNullOrBlank() || finished != null || !ordering.isNullOrBlank()
+            if (!hasFilter) return SearchPage()
+            val rows = api.request {
+                it.comics(
+                    limit = 20,
+                    offset = offset,
+                    ordering = ordering,
+                    theme = theme,
+                    finished = finished,
+                )
+            }.list.orEmpty()
+            val base = rows.mapNotNull { it.toShelfItem(ContentKind.COMIC) }
+            // /comics 列表项不含连载状态：按状态筛选时通过详情补齐状态（带内存缓存）
+            val raw = if (finished != null) enrichComicMeta(base) else base
+            val filtered = raw.filterShelf(finished = finished)
+            return SearchPage(items = sortShelfItems(filtered, ordering), rawCount = base.size)
+        }
+        val rows = api.request {
+            it.searchComic(
+                query = q,
+                limit = 20,
+                offset = offset,
+                theme = theme,
+                finished = finished,
+                ordering = ordering,
+            )
+        }.list.orEmpty()
+        val base = rows.mapNotNull { it.toShelfItem(ContentKind.COMIC) }
+        // 搜索接口不返回状态 / 题材：仅当用户选了状态或题材筛选时，才按需拉详情补齐并缓存
+        val raw = if (finished != null || theme != null) enrichComicMeta(base) else base
+        val filtered = raw.filterShelf(finished = finished, theme = theme, themeName = themeName)
+        return SearchPage(items = sortShelfItems(filtered, ordering), rawCount = base.size)
+    }
+
+    /** 漫画状态 / 题材元数据缓存（详情接口补齐搜索结果缺失字段用） */
+    private val comicMetaCache = java.util.concurrent.ConcurrentHashMap<String, Triple<String, List<String>, List<String>>>()
+
+    /**
+     * 为列表项补齐详情中的连载状态与题材标签（结果缓存，避免重复请求）。
+     * 网络失败或详情受限时保留原条目，不因单个失败丢失整页结果。
+     */
+    private suspend fun enrichComicMeta(items: List<ShelfItem>): List<ShelfItem> = items.map { item ->
+        if (item.kind != ContentKind.COMIC) return@map item
+        val cached = comicMetaCache[item.pathWord]
+        if (cached != null) {
+            val (status, themes, paths) = cached
+            return@map item.copy(
+                status = status.ifBlank { item.status },
+                themes = themes.ifEmpty { item.themes },
+                themePaths = paths.ifEmpty { item.themePaths },
+            )
+        }
+        val comic = runCatching { api.request { it.comicDetail2(item.pathWord) }.comic }.getOrNull()
+            ?: return@map item
+        val status = comic.statusText
+        val themes = comic.theme.orEmpty().mapNotNull { it.themeName() }.distinct()
+        val paths = comic.theme.orEmpty().mapNotNull { it.themePath() }.distinct()
+        comicMetaCache[item.pathWord] = Triple(status, themes, paths)
+        item.copy(
+            status = status.ifBlank { item.status },
+            themes = themes.ifEmpty { item.themes },
+            themePaths = paths.ifEmpty { item.themePaths },
+        )
+    }
+
+    /** 搜索联想：按当前内容类型实时返回候选标题 */
+    suspend fun suggestions(kind: ContentKind, query: String): List<String> {
+        val q = query.trim()
+        if (q.isBlank()) return emptyList()
+        return runCatching {
+            if (kind == ContentKind.NOVEL) {
+                val html = bili.fetchHtml("/search.html?searchkey=${java.net.URLEncoder.encode(q, "UTF-8")}&page=1")
+                BiliNovelParser.parseBookList(html).map { it.title }.filter { it.isNotBlank() }.distinct().take(8)
+            } else {
+                api.request { it.searchComic(query = q, limit = 8, offset = 0) }
+                    .list.orEmpty()
+                    .mapNotNull { row ->
+                        row.comic?.displayName?.takeIf { it.isNotBlank() }
+                            ?: row.cartoon?.displayName?.takeIf { it.isNotBlank() }
+                            ?: row.name?.takeIf { it.isNotBlank() }
+                            ?: row.title?.takeIf { it.isNotBlank() }
+                    }
+                    .distinct()
+                    .take(8)
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun List<ShelfItem>.filterShelf(
+        finished: Boolean? = null,
+        theme: String? = null,
+        themeName: String? = null,
+    ): List<ShelfItem> = filter { item ->
+        val finishedFlag = item.status.contains("完結") ||
+            item.status.contains("完结") ||
+            item.status.trim().equals("1", true) ||
+            item.status.trim().equals("true", true)
+        // 元数据缺失（接口未返回且详情补齐失败）时不误过滤，避免整页被过滤成空
+        val statusOk = when (finished) {
+            null -> true
+            true -> item.status.isBlank() || finishedFlag
+            false -> item.status.isBlank() || !finishedFlag
+        }
+        val knownTheme = item.themePaths.isNotEmpty() || item.themes.isNotEmpty()
+        val themeOk = if (theme.isNullOrBlank() && themeName.isNullOrBlank()) {
+            true
+        } else if (!knownTheme) {
+            true
+        } else {
+            item.themePaths.any { it == theme } || (themeName != null && item.themes.any { it == themeName })
+        }
+        statusOk && themeOk
+    }
+
+    private fun sortShelfItems(items: List<ShelfItem>, ordering: String?): List<ShelfItem> = when (ordering) {
+        "-popular" -> items.sortedWith(
+            compareByDescending<ShelfItem> { it.popular }.thenByDescending { it.updatedAt },
+        )
+        "-datetime_updated" -> items.sortedByDescending { it.updatedAt }
+        "-datetime_created" -> items.sortedByDescending { it.updatedAt }
+        else -> items
+    }
+
+    /** 书籍详情：漫画走 CopyManga，轻小说走哔哩轻小说 */
+    suspend fun detail(kind: ContentKind, pathWord: String): DetailPage {
+        if (kind == ContentKind.NOVEL) {
+            val aid = biliAid(pathWord)
+            val detailHtml = bili.fetchHtml("/novel/$aid.html")
+            val detail = BiliNovelParser.parseBookDetail(detailHtml, aid)
+            val catalogHtml = bili.fetchHtml("/novel/$aid/catalog", referer = biliUrl("/novel/$aid.html"))
+            val catalog = BiliNovelParser.parseCatalog(catalogHtml)
+            // 卷 → 章节：保留卷信息（供详情页按卷分组、折叠显示）
+            val groups = catalog.volumes.mapIndexed { idx, vol ->
+                ChapterGroup(
+                    pathWord = vol.volumeUrl.ifBlank { "vol_$idx" },
+                    name = vol.name.ifBlank { "第${idx + 1}卷" },
+                    count = vol.chapters.size,
                 )
             }
-            DetailPage(book.toShelfItem(ContentKind.NOVEL), emptyList(), chapters, result.is_collect == true)
+            val chapters = catalog.volumes.flatMapIndexed { vIdx, vol ->
+                val groupPath = vol.volumeUrl.ifBlank { "vol_$vIdx" }
+                vol.chapters.map { ch ->
+                    ChapterItem(
+                        uuid = ch.url,
+                        name = ch.name,
+                        ordered = vIdx.toDouble(),
+                        groupPathWord = groupPath,
+                    )
+                }
+            }
+            val item = ShelfItem(
+                kind = ContentKind.NOVEL,
+                pathWord = pathWord,
+                uuid = aid,
+                title = detail.title,
+                cover = detail.cover,
+                author = detail.author,
+                status = detail.status,
+                brief = detail.brief,
+                lastChapter = detail.lastChapter,
+                lastChapterUuid = detail.lastChapterUrl,
+                updatedAt = detail.updatedAt,
+            )
+            return DetailPage(item = item, groups = groups, chapters = chapters, isCollected = false)
         }
+        val result = api.request(
+            validate = { dto ->
+                val comic = dto.comic
+                comic != null && comic.path_word == pathWord && !comic.uuid.isNullOrBlank()
+            },
+        ) { it.comicDetail2(pathWord) }
+        val comic = result.comic!!
+        val groups = result.groupList.map {
+            ChapterGroup(it.path, it.name.orEmpty(), it.count ?: 0)
+        }
+        val firstGroup = groups.firstOrNull()?.pathWord ?: "default"
+        val chapters = runCatching {
+            api.request { it.groupChapters(pathWord, firstGroup, limit = 100, offset = 0) }
+                .list.orEmpty()
+        }.getOrDefault(emptyList()).map { it.toChapter(firstGroup) }
+        val themes = comic.theme.orEmpty().mapNotNull { it.themeName() }.distinct().take(8)
+        val suggestions = result.suggestion.orEmpty()
+            .filter { it.path.isNotBlank() && it.displayName.isNotBlank() }
+            .map { it.toShelfItem(ContentKind.COMIC) }
+            .distinctBy { it.pathWord }
+            .take(10)
+        return DetailPage(
+            item = comic.toShelfItem(ContentKind.COMIC),
+            groups = groups,
+            chapters = chapters,
+            isCollected = result.is_collect == true,
+            suggestions = suggestions,
+            themes = themes,
+        )
+    }
+
+    /**
+     * 相关推荐兜底：接口未返回 suggestion 时，用同类型热门榜单作为「相关推荐」。
+     * 在详情主数据展示之后再异步加载，不阻塞首屏。
+     */
+    suspend fun related(kind: ContentKind, pathWord: String): List<ShelfItem> = runCatching {
+        if (kind == ContentKind.NOVEL) novels(offset = 0) else hot(offset = 0)
+    }.getOrDefault(emptyList())
+        .filter { it.pathWord != pathWord && it.pathWord.isNotBlank() && it.title.isNotBlank() }
+        .distinctBy { it.pathWord }
+        .take(10)
+
+    /** 整部作品的全部章节（供阅读器目录抽屉使用）：漫画拉全部分页，轻小说直接取目录 */
+    suspend fun allChapters(kind: ContentKind, pathWord: String): List<ChapterItem> {
+        if (kind == ContentKind.NOVEL) return chapters(kind, pathWord, "default", 0)
+        val out = mutableListOf<ChapterItem>()
+        val pageSize = 100
+        var offset = 0
+        // 优先尝试整部章节接口
+        while (out.size < 2000) {
+            val rows = runCatching {
+                api.request { it.allChapters(pathWord, limit = pageSize, offset = offset) }.list.orEmpty()
+            }.getOrDefault(emptyList())
+            if (rows.isEmpty()) break
+            out += rows.map { it.toChapter("default") }
+            if (rows.size < pageSize) break
+            offset += pageSize
+        }
+        if (out.isNotEmpty()) return out.distinctBy { it.uuid }
+        // 回退：默认分组（/comic/{path}/group/default/chapters）分页拉全
+        offset = 0
+        while (out.size < 2000) {
+            val rows = runCatching {
+                api.request { it.groupChapters(pathWord, "default", limit = pageSize, offset = offset) }.list.orEmpty()
+            }.getOrDefault(emptyList())
+            if (rows.isEmpty()) break
+            out += rows.map { it.toChapter("default") }
+            if (rows.size < pageSize) break
+            offset += pageSize
+        }
+        return out.distinctBy { it.uuid }
+    }
+
+    /** 本地已下载完成的章节图片（file:// 地址）；未下载或未完成返回 null，用于离线阅读 */
+    suspend fun localChapter(pathWord: String, chapterUuid: String): LocalChapter? {
+        val row = runCatching { dao.downloadByUuid(chapterUuid) }.getOrNull() ?: return null
+        if (row.status != "complete" || row.filePath.isBlank()) return null
+        val dir = File(row.filePath)
+        if (!dir.isDirectory) return null
+        val files = dir.listFiles { f ->
+            f.isFile && f.extension.lowercase() in setOf("jpg", "jpeg", "png", "webp")
+        }?.sortedBy { it.name }.orEmpty()
+        if (files.isEmpty()) return null
+        return LocalChapter(
+            images = files.map { "file://${it.absolutePath}" },
+            chapterName = row.chapterName,
+        )
     }
 
     suspend fun chapters(
@@ -135,8 +456,15 @@ class BukaRepository @Inject constructor(
         api.request { it.groupChapters(pathWord, groupPath, limit = 100, offset = offset) }
             .list.orEmpty().map { it.toChapter(groupPath) }
     } else {
-        api.request { it.bookVolumes(pathWord) }.list.orEmpty().mapIndexed { idx, v ->
-            ChapterItem(v.id.orEmpty(), v.name.orEmpty(), idx.toDouble(), v.chapter_count ?: 0)
+        // 轻小说：detail() 已返回完整章节列表；这里再拉一次目录保持接口一致（拍平）
+        val aid = biliAid(pathWord)
+        val catalogHtml = bili.fetchHtml("/novel/$aid/catalog", referer = biliUrl("/novel/$aid.html"))
+        val catalog = BiliNovelParser.parseCatalog(catalogHtml)
+        catalog.volumes.flatMapIndexed { vIdx, vol ->
+            val groupPath = vol.volumeUrl.ifBlank { "vol_$vIdx" }
+            vol.chapters.map { ch ->
+                ChapterItem(uuid = ch.url, name = ch.name, ordered = vIdx.toDouble(), groupPathWord = groupPath)
+            }
         }
     }
 
@@ -153,90 +481,55 @@ class BukaRepository @Inject constructor(
     }
 
     /**
-     * 轻小说卷内容：
-     * 1) 卷详情返回 volume.contents（章节段与 start_lines/end_lines）以及 txt_addr / txt_encoding；
-     * 2) 若段内 content 有内联正文则直接使用，否则从 CDN 拉取 TXT 并按原编码（GBK/UTF-8）解码。
+     * 轻小说正文页：
+     *  - volumeId 是章节相对地址（/novel/{aid}/{cid}.html），直接抓章节页
+     *  - 正文可能是 <p> 文本，也可能是 telegra.ph 图床图片（插画页），二者都映射进 NovelTextPage
+     *  - 上/下章由章节页内联 ReadParams 的 url_previous / url_next 提供
      */
     suspend fun novelVolume(pathWord: String, volumeId: String): NovelTextPage {
-        val result = api.request { it.bookVolumeContent(pathWord, volumeId) }
-        val volume = result.volume
-        val sections = volume?.contents.orEmpty()
-        // content_type=2 为插图（content 是图片 URL）；content_type=1 才是正文文本段
-        val images = mutableListOf<String>()
-        val inlineTexts = mutableListOf<String>()
-        sections.forEach { sec ->
-            val c = sec.content?.trim().orEmpty()
-            if (c.isEmpty()) return@forEach
-            if (sec.content_type == 2 || c.startsWith("http://") || c.startsWith("https://")) {
-                images.add(c)
-            } else {
-                inlineTexts.add(c)
-            }
-        }
-        val rootTexts = result.contents.orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }
-        val rawText = when {
-            inlineTexts.isNotEmpty() -> inlineTexts.joinToString("\n")
-            rootTexts.isNotEmpty() -> rootTexts.joinToString("\n")
-            else -> {
-                val txtUrl = volume?.txt_addr ?: result.txt_addr
-                if (txtUrl.isNullOrBlank()) "" else readNovelTxt(txtUrl, volume?.txt_encoding ?: result.txt_encoding)
-            }
-        }
-        val lines = mutableListOf<String>()
-        rawText.split("\r\n", "\n", "\r").forEach { raw ->
-            val trimmed = raw.trim()
-            if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-                images.add(trimmed)
-            } else if (trimmed.isNotEmpty()) {
-                lines.add(trimmed)
-            }
-        }
+        val aid = biliAid(pathWord)
+        val url = if (volumeId.startsWith("/")) volumeId else "/novel/$aid/$volumeId.html"
+        val html = bili.fetchHtml(url, referer = biliUrl("/novel/$aid/catalog"))
+        val page = BiliNovelParser.parseChapter(html)
         return NovelTextPage(
-            title = volume?.name.orEmpty(),
-            paragraphs = lines,
-            imageUrls = images,
-            prevVolumeId = volume?.prev,
-            nextVolumeId = volume?.next,
+            title = page.title,
+            paragraphs = page.paragraphs,
+            imageUrls = page.imageUrls,
+            prevVolumeId = page.prevUrl.ifBlank { null },
+            nextVolumeId = page.nextUrl.ifBlank { null },
         )
     }
 
-    private suspend fun readNovelTxt(url: String, encoding: String?): String {
-        val bytes = api.fetchBytes(url)
-        val candidates = linkedSetOf<Charset>()
-        when {
-            encoding.isNullOrBlank() -> Unit
-            encoding.equals("GBK", true) || encoding.equals("GB2312", true) -> candidates.add(Charset.forName("GB18030"))
-            encoding.equals("UTF-8", true) || encoding.equals("UTF8", true) -> candidates.add(Charsets.UTF_8)
-            else -> runCatching { candidates.add(Charset.forName(encoding)) }
-        }
-        candidates.add(Charset.forName("GB18030"))
-        candidates.add(Charsets.UTF_8)
-        candidates.forEach { cs ->
-            runCatching {
-                val text = String(bytes, cs)
-                if (!text.contains('\uFFFD')) return text
-            }
-        }
-        return String(bytes, Charsets.UTF_8)
-    }
-
+    /** 评论：漫画走 CopyManga；轻小说走哔哩轻小说章评 AJAX（按最新章节 cid 拉取） */
     suspend fun comments(kind: ContentKind, uuid: String, offset: Int = 0): List<CommentItem> {
         if (uuid.isBlank()) return emptyList()
+        if (kind == ContentKind.NOVEL) {
+            // uuid 约定为详情页 lastChapterUrl（/novel/{aid}/{cid}.html），章评按章节拉取
+            val m = Regex("/novel/(\\d+)/(\\d+)\\.html").find(uuid) ?: return emptyList()
+            val aid = m.groupValues[1]
+            val cid = m.groupValues[2]
+            val pageSize = 5
+            val page = offset / pageSize + 1
+            return runCatching { bili.fetchComments(cid = cid, aid = aid, pageSize = pageSize, page = page) }
+                .getOrDefault(emptyList())
+                .map { CommentItem(it.author, it.content, it.time, it.likes) }
+        }
         return runCatching {
-            if (kind == ContentKind.COMIC) {
-                api.request { it.comments(comicId = uuid, limit = 20, offset = offset) }
-            } else {
-                api.request { it.bookComments(bookId = uuid, limit = 20, offset = offset) }
-            }.list.orEmpty().map { dto ->
-                CommentItem(
-                    author = dto.displayAuthor.ifBlank { dto.user.userName() },
-                    content = dto.displayContent,
-                    time = dto.displayTime,
-                    likes = dto.displayLikes,
-                )
-            }
+            api.request { it.comments(comicId = uuid, limit = 20, offset = offset) }
+                .list.orEmpty().map { it.toCommentItem() }
         }.getOrDefault(emptyList())
     }
+
+    private fun CommentDto.toCommentItem(): CommentItem = CommentItem(
+        author = displayAuthor.ifBlank { user.userName() },
+        content = displayContent,
+        time = displayTime,
+        likes = displayLikes,
+        id = displayId,
+        uuid = uuid.orEmpty(),
+        replyTo = displayReplyTo,
+        replies = displayReplies.map { it.toCommentItem() },
+    )
 
     /** 下载整话漫画图片到应用私有外部目录，逐张更新 Room 进度 */
     suspend fun downloadChapter(
@@ -287,6 +580,22 @@ class BukaRepository @Inject constructor(
         done
     }
 
+    /** 下载失败时标记状态，避免一直停留在「下载中」 */
+    suspend fun markDownloadFailed(chapterUuid: String) {
+        val row = runCatching { dao.downloadByUuid(chapterUuid) }.getOrNull() ?: return
+        if (row.status == "downloading" || row.status == "waiting") {
+            dao.upsertDownload(row.copy(status = "failed", updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    /** 应用启动时清理上次进程被杀 / 离开页面中断后遗留的「下载中」状态 */
+    suspend fun resetStaleDownloads() {
+        val rows = runCatching { dao.downloads().firstOrNull() }.getOrNull().orEmpty()
+        rows.filter { it.status == "downloading" }.forEach {
+            dao.upsertDownload(it.copy(status = "failed", updatedAt = System.currentTimeMillis()))
+        }
+    }
+
     suspend fun deleteDownload(chapterUuid: String) {
         val row = dao.downloads().firstOrNull()?.firstOrNull { it.chapterUuid == chapterUuid }
         if (!row?.filePath.isNullOrBlank()) {
@@ -297,6 +606,25 @@ class BukaRepository @Inject constructor(
 
     private fun safeName(raw: String): String =
         raw.replace(Regex("[\\\\/:*?\"<>|\\r\\n]"), "_").take(60).ifBlank { "untitled" }
+
+    /** 下载任务独立于页面生命周期，离开详情页仍继续下载直到完成 */
+    fun launchBackgroundDownload(
+        title: String,
+        pathWord: String,
+        chapterUuid: String,
+        chapterName: String,
+        onFinished: (Result<DownloadEntity>) -> Unit = {},
+    ) {
+        backgroundScope.launch {
+            val result = try {
+                downloadChapter(title, pathWord, chapterUuid, chapterName)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+            result.onFailure { markDownloadFailed(chapterUuid) }
+            runCatching { onFinished(result) }
+        }
+    }
 
     suspend fun login(username: String, password: String): Result<UserSession> = runCatching {
         api.clearSession() // 登录绝不携带旧会员 Token 与旧会话 Cookie
@@ -323,28 +651,38 @@ class BukaRepository @Inject constructor(
         )
     }.onFailure { CopyProtocol.setToken(null) }
 
-    /** 注册新账号：与登录一致的 salt + Base64(password-salt) 编码 */
+    /**
+     * 注册新账号：注册接口要求明文 password + source=freeSite（与原版/社区实现一致），
+     * 与登录的 Base64(password-salt) 编码不同。
+     */
     suspend fun register(username: String, password: String): Result<UserSession> = runCatching {
         api.clearSession()
-        val salt = CopyProtocol.randomSalt()
         val body = api.form(
             "username" to username,
-            "password" to CopyProtocol.encodePassword(password, salt),
-            "salt" to salt.toString(),
+            "password" to password,
+            "source" to "freeSite",
         )
         val result = api.request(authenticated = true) { it.register(body) }
         val token = result.token.orEmpty()
-        require(token.isNotBlank()) { "注册未返回 Token" }
-        CopyProtocol.setToken(token)
-        settings.saveToken(token)
-        settings.saveUsername(result.nickname ?: result.username ?: username)
-        settings.saveAvatar(normalizeAvatar(result.avatar))
-        UserSession(
-            token = token,
-            username = result.username ?: username,
-            nickname = result.nickname ?: username,
-            avatar = normalizeAvatar(result.avatar),
-        )
+        // 拷贝注册接口成功时可能只返回 user_id / nickname，不直接下发 Token：
+        // 此时用同一账号密码自动登录换取 Token，注册即登录
+        if (token.isBlank()) {
+            val session = login(username, password)
+            session.getOrElse { e ->
+                throw IllegalStateException("注册成功，请返回登录：${e.message ?: "自动登录失败"}")
+            }
+        } else {
+            CopyProtocol.setToken(token)
+            settings.saveToken(token)
+            settings.saveUsername(result.nickname ?: result.username ?: username)
+            settings.saveAvatar(normalizeAvatar(result.avatar))
+            UserSession(
+                token = token,
+                username = result.username ?: username,
+                nickname = result.nickname ?: username,
+                avatar = normalizeAvatar(result.avatar),
+            )
+        }
     }.onFailure { CopyProtocol.setToken(null) }
 
     suspend fun logout() {
@@ -371,11 +709,13 @@ class BukaRepository @Inject constructor(
         return avatar
     }
 
-    /** 头像可能是完整地址，也可能是站内相对路径，统一成可加载的 URL */
+    /** 头像可能是完整地址，也可能是站内相对路径，统一成可加载的 URL；本地头像保留 file:// */
     private fun normalizeAvatar(raw: String?): String {
         val v = raw?.trim().orEmpty()
         return when {
             v.isEmpty() -> ""
+            v.startsWith("file://") -> v
+            v.startsWith("content://") -> v
             v.startsWith("http://") || v.startsWith("https://") -> v
             v.startsWith("//") -> "https:$v"
             v.startsWith("/") -> currentHost.trimEnd('/') + v
@@ -383,56 +723,190 @@ class BukaRepository @Inject constructor(
         }
     }
 
-    suspend fun remoteFavorites(kind: ContentKind): List<ShelfItem> {
-        if (!isLoggedIn()) return emptyList()
-        return runCatching {
-            if (kind == ContentKind.COMIC) {
-                api.request(authenticated = true) { it.collectComics(limit = 100, offset = 0) }
-                    .list.orEmpty().mapNotNull { it.toShelfItem(ContentKind.COMIC) }
-            } else {
-                api.request(authenticated = true) { it.collectBooks(limit = 100, offset = 0) }
-                    .list.orEmpty().mapNotNull { it.toShelfItem(ContentKind.NOVEL) }
-            }
-        }.getOrDefault(emptyList())
+    /** 修改昵称（/api/v3/member/update/info，字段 nickname） */
+    suspend fun updateNickname(nickname: String): Result<Unit> = runCatching {
+        val name = nickname.trim()
+        require(name.isNotEmpty()) { "昵称不能为空" }
+        require(name.length <= 20) { "昵称最多 20 个字符" }
+        val body = api.form("nickname" to name)
+        val info = runCatching {
+            api.request(authenticated = true) { it.updateMemberInfo(body) }
+        }.getOrNull()
+        settings.saveUsername(info?.nickname?.takeIf { it.isNotBlank() } ?: name)
     }
 
-    /** 登录后同步线上收藏与阅读历史到本地书架（只拉取，不回写远端） */
+    /**
+     * 修改头像：先上传图片到 /api/v3/upload/image/，拿到站内地址后更新 member info；
+     * 上传接口不可用时退化为本地头像（file://），保证头像修改始终可见生效。
+     */
+    suspend fun updateAvatar(bytes: ByteArray): Result<String> = runCatching {
+        require(bytes.isNotEmpty()) { "图片读取失败" }
+        val uploaded = runCatching { uploadAvatarImage(bytes) }.getOrNull()
+        if (!uploaded.isNullOrBlank()) {
+            val body = api.form("avatar" to uploaded)
+            val info = runCatching {
+                api.request(authenticated = true) { it.updateMemberInfo(body) }
+            }.getOrNull()
+            val next = normalizeAvatar(info?.avatar?.takeIf { it.isNotBlank() } ?: uploaded)
+            settings.saveAvatar(next)
+            "头像已更新并同步到云端"
+        } else {
+            val file = File(context.filesDir, "avatar_local.jpg")
+            file.writeBytes(bytes)
+            settings.saveAvatar("file://${file.absolutePath}")
+            "头像已在本地更新（云端上传失败，可稍后重试）"
+        }
+    }
+
+    private suspend fun uploadAvatarImage(bytes: ByteArray): String {
+        val builder = MultipartBody.Builder().setType(MultipartBody.FORM)
+        builder.addFormDataPart("image", "avatar.jpg", bytes.toRequestBody("image/jpeg".toMediaType()))
+        CopyProtocol.commonFormFields().forEach { (k, v) -> builder.addFormDataPart(k, v) }
+        val result = api.request(authenticated = true) { it.uploadImage(builder.build()) }
+        return extractUploadedUrl(result)
+    }
+
+    private fun extractUploadedUrl(el: JsonElement?): String {
+        if (el == null) return ""
+        when (el) {
+            is JsonPrimitive -> {
+                val v = el.content.trim()
+                return if (v.startsWith("http") || v.startsWith("/")) v else ""
+            }
+            is JsonObject -> {
+                listOf("url", "path", "avatar", "img_url", "image", "src").forEach { key ->
+                    val v = (el[key] as? JsonPrimitive)?.content?.trim().orEmpty()
+                    if (v.startsWith("http") || v.startsWith("/")) return v
+                }
+                el.values.forEach { child ->
+                    val found = extractUploadedUrl(child)
+                    if (found.isNotBlank()) return found
+                }
+            }
+            is kotlinx.serialization.json.JsonArray -> {
+                el.forEach { child ->
+                    val found = extractUploadedUrl(child)
+                    if (found.isNotBlank()) return found
+                }
+            }
+            else -> Unit
+        }
+        return ""
+    }
+
+    /** 主动同步：线上收藏 + 阅读进度 + 会员资料 */
+    suspend fun syncCloud(): Result<Unit> = runCatching {
+        syncRemoteShelf()
+        refreshProfile()
+    }
+
+    suspend fun remoteFavorites(kind: ContentKind): List<ShelfItem> {
+        if (!isLoggedIn()) return emptyList()
+        val pageSize = 100
+        val out = mutableListOf<ShelfItem>()
+        // 线上收藏可能超过一页，逐页拉全（最多 10 页 = 1000 部）
+        for (page in 0 until 10) {
+            val rows = runCatching {
+                if (kind == ContentKind.COMIC) {
+                    api.request(authenticated = true) { it.collectComics(limit = pageSize, offset = page * pageSize) }
+                } else {
+                    api.request(authenticated = true) { it.collectBooks(limit = pageSize, offset = page * pageSize) }
+                }
+            }.getOrNull() ?: break
+            val list = rows.list.orEmpty().mapNotNull { it.toShelfItem(kind) }
+            out += list
+            if (list.size < pageSize) break
+        }
+        return out.distinctBy { "${it.kind.value}:${it.pathWord}" }
+    }
+
+    /**
+     * 登录后同步线上收藏与阅读进度到本地书架（只拉取，不回写远端）：
+     *  - 线上收藏 → 本地收藏
+     *  - 线上浏览记录（含 last_browse_id / last_browse_name）→ 本地历史与阅读进度，
+     *    本地没有记录或远端进度更新时间更晚时更新章节，保留同一章节的本地页码
+     */
     suspend fun syncRemoteShelf() {
         if (!isLoggedIn()) return
         remoteFavorites(ContentKind.COMIC).forEach { saveLocalFavorite(it) }
         remoteFavorites(ContentKind.NOVEL).forEach { saveLocalFavorite(it) }
-        val comicHistory = runCatching {
-            api.request(authenticated = true) { it.browseComics(limit = 30, offset = 0) }
-                .list.orEmpty().mapNotNull { it.toShelfItem(ContentKind.COMIC) }
+        val comicBrowse = runCatching {
+            api.request(authenticated = true) { it.browseComics(limit = 30, offset = 0) }.list.orEmpty()
         }.getOrDefault(emptyList())
-        val novelHistory = runCatching {
-            api.request(authenticated = true) { it.browseBooks(limit = 30, offset = 0) }
-                .list.orEmpty().mapNotNull { it.toShelfItem(ContentKind.NOVEL) }
+        val novelBrowse = runCatching {
+            api.request(authenticated = true) { it.browseBooks(limit = 30, offset = 0) }.list.orEmpty()
         }.getOrDefault(emptyList())
         val now = System.currentTimeMillis()
-        // 线上浏览记录只补充本地不存在的历史；本地已有详细记录（含章节 uuid / 页码）时绝不覆盖
-        (comicHistory + novelHistory).forEachIndexed { idx, item ->
-            recordHistoryIfAbsent(item, at = now - idx * 60_000L)
+        (comicBrowse to ContentKind.COMIC).let { (rows, kind) ->
+            rows.forEachIndexed { idx, row ->
+                val item = row.toShelfItem(kind) ?: return@forEachIndexed
+                mergeRemoteHistory(
+                    item = item,
+                    chapterUuid = row.browseChapterUuid,
+                    chapterName = row.browseChapterName,
+                    at = parseTimeMillis(row.datetime_browse).takeIf { it > 0 } ?: (now - idx * 60_000L),
+                )
+            }
+        }
+        (novelBrowse to ContentKind.NOVEL).let { (rows, kind) ->
+            rows.forEachIndexed { idx, row ->
+                val item = row.toShelfItem(kind) ?: return@forEachIndexed
+                mergeRemoteHistory(
+                    item = item,
+                    chapterUuid = row.browseChapterUuid,
+                    chapterName = row.browseChapterName,
+                    at = parseTimeMillis(row.datetime_browse).takeIf { it > 0 } ?: (now - idx * 60_000L),
+                )
+            }
         }
     }
 
-    /** 只在本地没有这条历史时写入（用于同步线上浏览记录，保留本地阅读进度） */
-    suspend fun recordHistoryIfAbsent(item: ShelfItem, at: Long = System.currentTimeMillis()) {
+    /** 合并线上浏览记录：补齐缺失历史 / 用更新的云端章节校准阅读进度，保留同章节的本地页码 */
+    suspend fun mergeRemoteHistory(
+        item: ShelfItem,
+        chapterUuid: String,
+        chapterName: String,
+        at: Long = System.currentTimeMillis(),
+    ) {
         val key = "${item.kind.value}:${item.pathWord}"
-        if (runCatching { dao.historyItem(key) }.getOrNull() != null) return
-        dao.upsertHistory(
-            HistoryEntity(
-                key = key,
-                kind = item.kind.value,
-                pathWord = item.pathWord,
-                title = item.title,
-                cover = item.cover,
-                chapterUuid = "",
-                chapterName = "",
-                page = 0,
-                updatedAt = at,
-            ),
-        )
+        val old = runCatching { dao.historyItem(key) }.getOrNull()
+        if (old == null) {
+            dao.upsertHistory(
+                HistoryEntity(
+                    key = key,
+                    kind = item.kind.value,
+                    pathWord = item.pathWord,
+                    title = item.title,
+                    cover = item.cover,
+                    chapterUuid = chapterUuid,
+                    chapterName = chapterName,
+                    page = 0,
+                    updatedAt = at,
+                ),
+            )
+            return
+        }
+        if (chapterUuid.isBlank() && chapterName.isBlank()) return
+        val remoteNewer = at > old.updatedAt
+        val localNoProgress = old.chapterUuid.isBlank() && old.chapterName.isBlank()
+        if (remoteNewer || localNoProgress) {
+            val sameChapter = chapterUuid.isNotBlank() && old.chapterUuid == chapterUuid
+            dao.upsertHistory(
+                old.copy(
+                    title = item.title.ifBlank { old.title },
+                    cover = item.cover.ifBlank { old.cover },
+                    chapterUuid = chapterUuid.ifBlank { old.chapterUuid },
+                    chapterName = chapterName.ifBlank { old.chapterName },
+                    page = if (sameChapter) old.page else 0,
+                    updatedAt = maxOf(old.updatedAt, at),
+                ),
+            )
+        }
+    }
+
+    /** 兼容旧调用：本地没有这条历史时写入（用于仅展示条目、无阅读进度的场景） */
+    suspend fun recordHistoryIfAbsent(item: ShelfItem, at: Long = System.currentTimeMillis()) {
+        mergeRemoteHistory(item, chapterUuid = "", chapterName = "", at = at)
     }
 
     /** 仅写入本地书架，用于同步线上收藏时避免重复回写远端 */
@@ -454,24 +928,42 @@ class BukaRepository @Inject constructor(
                 updateAt = item.updatedAt.takeIf { it > 0 } ?: old?.updateAt ?: 0L,
                 addedAt = old?.addedAt?.takeIf { it > 0 } ?: now,
                 updatedAt = now,
+                groupName = old?.groupName.orEmpty(),
             ),
         )
     }
 
+    /** 书架批量移动分组（本地分组；group 为空串 = 移出分组） */
+    suspend fun moveFavorites(keys: Set<String>, group: String) {
+        val list = keys.toList()
+        if (list.isNotEmpty()) dao.moveFavorites(list, group.trim())
+    }
+
     /**
-     * 刷新未同步过 / 缺少最新章节信息的本地收藏（如未登录时收藏的作品），用于判断是否有更新。
-     * 逐部拉一次详情，每次最多 [limit] 部，避免一次请求过多。
+     * 刷新本地收藏的最新话 / 更新时间，用于判断是否有更新。
+     * 优先刷新最久没有刷新过的（updatedAt 最小），每次最多 [limit] 部，轮转覆盖全部收藏。
      */
     suspend fun refreshFavoriteMeta(limit: Int = 6): Int {
         val all = runCatching { dao.favorites().firstOrNull() }.getOrNull().orEmpty()
-        val targets = all.filter { it.updateAt == 0L || it.lastChapter.isBlank() }.take(limit)
+        val targets = all.sortedBy { it.updatedAt }.take(limit)
         var changed = 0
         targets.forEach { fav ->
             runCatching {
                 val page = detail(ContentKind.from(fav.kind), fav.pathWord)
-                if (page.item.lastChapter.isNotBlank() || page.item.updatedAt > 0) {
-                    saveLocalFavorite(page.item)
-                    changed++
+                val old = runCatching { dao.favorite(fav.key) }.getOrNull()
+                val newLast = page.item.lastChapter
+                val newUuid = page.item.lastChapterUuid
+                val newUpdateAt = page.item.updatedAt
+                if (old != null) {
+                    // 仅在信息有变化时计入 changed；同时始终推进本地刷新时间，保证轮转刷新
+                    val next = old.copy(
+                        lastChapter = newLast.ifBlank { old.lastChapter },
+                        lastChapterUuid = newUuid.ifBlank { old.lastChapterUuid },
+                        updateAt = if (newUpdateAt > 0) newUpdateAt else old.updateAt,
+                        updatedAt = System.currentTimeMillis(),
+                    )
+                    dao.upsertFavorite(next)
+                    if (next.lastChapter != old.lastChapter || next.updateAt != old.updateAt) changed++
                 }
             }
         }
@@ -481,10 +973,31 @@ class BukaRepository @Inject constructor(
     /** 当前是否已登录（供界面判断是否还能拉线上收藏） */
     suspend fun loggedIn(): Boolean = isLoggedIn()
 
+    /** 登录状态变化流（token 非空即已登录），供详情页评论输入框等实时响应登录状态 */
+    val loggedInFlow: Flow<Boolean> = settings.token.map { !it.isNullOrBlank() }
+
+    /**
+     * 发表漫画评论 / 回复（拷贝漫画：/api/v3/member/comment；成功时 results 为空）。
+     * 回复某条评论时携带 reply_id / parent_id（目标评论 uuid / id）。
+     */
+    suspend fun postComicComment(comicId: String, content: String, replyId: String? = null) {
+        require(comicId.isNotBlank()) { "缺少漫画 ID" }
+        require(content.isNotBlank()) { "评论内容不能为空" }
+        val fields = mutableListOf("comic_id" to comicId, "comment" to content)
+        if (!replyId.isNullOrBlank()) {
+            fields += "reply_id" to replyId
+            fields += "parent_id" to replyId
+        }
+        val body = api.form(*fields.toTypedArray())
+        api.requestUnit(authenticated = true) { it.postComment(body) }
+    }
+
     suspend fun setFavorite(item: ShelfItem, collect: Boolean) {
         if (collect) saveLocalFavorite(item)
         else dao.deleteFavorite("${item.kind.value}:${item.pathWord}")
-        if (isLoggedIn() && item.uuid.isNotBlank()) {
+        // bilinovel 免登录小说（pathWord 为纯数字 aid）不回写远端收藏
+        val isBiliNovel = item.kind == ContentKind.NOVEL && item.pathWord.toIntOrNull() != null
+        if (isLoggedIn() && item.uuid.isNotBlank() && !isBiliNovel) {
             val body = if (item.kind == ContentKind.COMIC) {
                 api.form("comic_id" to item.uuid, "is_collect" to if (collect) "1" else "0")
             } else {
@@ -537,6 +1050,30 @@ class BukaRepository @Inject constructor(
     suspend fun deleteHistory(key: String) = dao.deleteHistory(key)
 
     suspend fun fetchCdnBytes(url: String): ByteArray = api.fetchBytes(url)
+
+    // ---------- 哔哩轻小说辅助 ----------
+
+    /**
+     * pathWord 编码：
+     *  - bilinovel 来源直接存 aid（纯数字，如 "4279"）
+     *  - 兼容旧 CopyManga 小说收藏：pathWord 可能是原站点 slug，此时退化为按详情页 url 提取
+     */
+    private fun biliAid(pathWord: String): String {
+        val p = pathWord.trim()
+        if (p.isBlank()) return ""
+        // 直接是数字 aid
+        p.toIntOrNull()?.let { return p }
+        // 形如 /novel/4279.html 或 novel/4279
+        val m = Regex("novel/(\\d+)").find(p)
+        if (m != null) return m.groupValues[1]
+        return p
+    }
+
+    private fun biliUrl(path: String): String = BiliNovelClient.BASE + path
+
+    private companion object {
+        const val BILI_PAGE_SIZE = 30
+    }
 }
 
 private fun SearchRowDto.toShelfItem(kind: ContentKind): ShelfItem? {
@@ -554,8 +1091,13 @@ private fun SearchRowDto.toShelfItem(kind: ContentKind): ShelfItem? {
         title = title,
         cover = cover.orEmpty(),
         author = authorText,
+        status = status.statusTextOf(),
         brief = brief.orEmpty(),
         lastChapter = last_chapter.orEmpty(),
+        updatedAt = parseTimeMillis(datetime_updated),
+        popular = popular ?: 0,
+        themes = theme.orEmpty().mapNotNull { it.themeName() }.distinct(),
+        themePaths = theme.orEmpty().mapNotNull { it.themePath() }.distinct(),
     )
 }
 
@@ -572,6 +1114,8 @@ private fun ComicDto.toShelfItem(kind: ContentKind): ShelfItem = ShelfItem(
     lastChapterUuid = last_chapter?.uuid.orEmpty(),
     updatedAt = parseTimeMillis(datetime_updated),
     popular = popular ?: 0,
+    themes = theme.orEmpty().mapNotNull { it.themeName() }.distinct(),
+    themePaths = theme.orEmpty().mapNotNull { it.themePath() }.distinct(),
 )
 
 private fun BookDto.toShelfItem(kind: ContentKind): ShelfItem = ShelfItem(
@@ -587,6 +1131,22 @@ private fun BookDto.toShelfItem(kind: ContentKind): ShelfItem = ShelfItem(
     lastChapterUuid = last_chapter?.uuid ?: latest_volume?.id.orEmpty(),
     updatedAt = parseTimeMillis(datetime_updated),
     popular = popular ?: 0,
+)
+
+/** 哔哩轻小说列表卡片 → 书架项；pathWord=aid（纯数字），uuid=aid */
+private fun com.buka.reborn.data.remote.bili.BiliBookCard.toShelfItem(): ShelfItem = ShelfItem(
+    kind = ContentKind.NOVEL,
+    pathWord = aid,
+    uuid = aid,
+    title = title,
+    cover = cover,
+    author = author,
+    status = "",
+    brief = brief,
+    lastChapter = "",
+    lastChapterUuid = "",
+    updatedAt = 0L,
+    popular = score.toIntOrNull() ?: 0,
 )
 
 /** 兼容多种时间格式：时间戳、``2024-05-01T12:00:00`` / ``2024-05-01 12:00:00`` 等 */
@@ -627,6 +1187,19 @@ private fun JsonElement?.userName(): String = when (this) {
         ?: (this["name"] as? JsonPrimitive)?.content.orEmpty()
     is JsonPrimitive -> content
     else -> "匿名用户"
+}
+
+/** 题材元素可能是字符串，也可能是 {"name":"...","path_word":"..."} 对象 */
+private fun JsonElement?.themeName(): String? = when (this) {
+    is JsonPrimitive -> content.takeIf { it.isNotBlank() }
+    is JsonObject -> (this["name"] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
+    else -> null
+}
+
+private fun JsonElement?.themePath(): String? = when (this) {
+    is JsonObject -> ((this["path_word"] ?: this["pathWord"]) as? JsonPrimitive)?.content
+        ?.takeIf { it.isNotBlank() }
+    else -> null
 }
 
 /** 章节 contents 元素可能是字符串 URL，也可能是 {"url": "..."} 对象 */

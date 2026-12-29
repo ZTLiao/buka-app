@@ -53,10 +53,15 @@ interface CopyService {
         @Query("offset") offset: Int = 0,
     ): Response<ApiEnvelope<SearchResultDto>>
 
+    /**
+     * 排行榜：type 1 漫画 / 5 轻小说；date_type day / week / month / total；
+     * audience_type male / female（不传为全部）。
+     */
     @GET("/api/v3/ranks")
     suspend fun ranks(
         @Query("type") type: Int? = null,
-        @Query("date_type") dateType: Int? = null,
+        @Query("date_type") dateType: String? = null,
+        @Query("audience_type") audienceType: String? = null,
         @Query("limit") limit: Int = 21,
         @Query("offset") offset: Int = 0,
     ): Response<ApiEnvelope<RankDto>>
@@ -103,7 +108,11 @@ interface CopyService {
     ): Response<ApiEnvelope<SearchResultDto>>
 
     @GET("/api/v3/theme/{contentType}/count")
-    suspend fun themeCount(@Path("contentType") contentType: String): Response<ApiEnvelope<GenericResultsDto>>
+    suspend fun themeCount(
+        @Path("contentType") contentType: String,
+        @Query("limit") limit: Int = 100,
+        @Query("offset") offset: Int = 0,
+    ): Response<ApiEnvelope<GenericResultsDto>>
 
     @GET("/api/v3/tag/post/count")
     suspend fun postTagCount(): Response<ApiEnvelope<GenericResultsDto>>
@@ -177,6 +186,9 @@ interface CopyService {
         @Query("limit") limit: Int = 20,
         @Query("offset") offset: Int = 0,
         @Query("_update") update: Boolean = true,
+        @Query("theme") theme: String? = null,
+        @Query("finished") finished: Boolean? = null,
+        @Query("ordering") ordering: String? = null,
     ): Response<ApiEnvelope<SearchResultDto>>
 
     @GET("/api/v3/search/cartoons")

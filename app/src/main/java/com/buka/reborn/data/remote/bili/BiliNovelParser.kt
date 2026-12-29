@@ -1,0 +1,303 @@
+package com.buka.reborn.data.remote.bili
+
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.regex.Matcher
+import java.util.regex.Pattern
+
+/**
+ * 哔哩轻小说页面 HTML 解析器（纯正则，不引入额外依赖）。
+ * 解析规则来自逆向项目实抓样本：
+ *  - 列表卡片：<li class="book-li"> … <a href="/novel/{aid}.html"> … <img data-src=… alt=标题> …
+ *  - 详情页：og:novel:* meta + #bookSummary content
+ *  - 目录页：<div class="catalog-volume"> 卷块，<h3> 卷名，章节 <li class="chapter-li jsChapter"><a href="/novel/{aid}/{cid}.html"><span class="chapter-index">名</span>
+ *  - 章节页：<div id="acontent"> 内 <p> 文本 或 <img class="imagecontent">，以及内联 ReadParams={…}
+ */
+object BiliNovelParser {
+
+    // ---------- 通用 ----------
+
+    private fun unescape(s: String): String = s
+        .replace("&nbsp;", " ")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&amp;", "&")
+
+    private fun stripTags(html: String): String =
+        unescape(html.replace(Regex("<[^>]+>"), "").replace(Regex("\\s+"), " ").trim())
+
+    private fun absUrl(href: String): String = when {
+        href.startsWith("http") -> href
+        href.startsWith("//") -> "https:$href"
+        href.startsWith("/") -> BiliNovelClient.BASE + href
+        else -> BiliNovelClient.BASE + "/" + href
+    }
+
+    // ---------- 列表页（文库 / 排行 / 搜索结果共用） ----------
+
+    private val BOOK_LI = Pattern.compile(
+        "<li[^>]*class=\"[^\"]*book-li[^\"]*\"[^>]*>(.*?)</li>",
+        Pattern.DOTALL,
+    )
+    private val NOVEL_LINK = Pattern.compile(
+        "<a[^>]+href=\"(/novel/(\\d+)\\.html)\"[^>]*>",
+    )
+    private val LAZY_IMG = Pattern.compile(
+        "<img[^>]+(?:data-src|src)=\"([^\"]+)\"[^>]*alt=\"([^\"]*)\"",
+    )
+    private val BOOK_TITLE = Pattern.compile(
+        "<h4[^>]*class=\"[^\"]*book-title[^\"]*\"[^>]*>(.*?)</h4>",
+        Pattern.DOTALL,
+    )
+    private val BOOK_DESC = Pattern.compile(
+        "<p[^>]*class=\"[^\"]*book-(?:desc|intro)[^\"]*\"[^>]*>(.*?)</p>",
+        Pattern.DOTALL,
+    )
+    private val BOOK_AUTHOR = Pattern.compile(
+        "<span[^>]*class=\"[^\"]*book-author[^\"]*\"[^>]*>(.*?)</span>",
+        Pattern.DOTALL,
+    )
+    private val BOOK_SCORE = Pattern.compile(
+        "<span[^>]*class=\"[^\"]*corner[^\"]*\"[^>]*>\\s*<em[^>]*>([^<]+)</em>",
+        Pattern.DOTALL,
+    )
+
+    /**
+     * 解析书籍列表页。同一页面可能含多个 book-li（文库 / 排行）。
+     * 按 aid 去重，保持页面出现顺序。
+     */
+    fun parseBookList(html: String): List<BiliBookCard> {
+        val out = linkedMapOf<String, BiliBookCard>()
+        val m = BOOK_LI.matcher(html)
+        while (m.find()) {
+            val block = m.group(1) ?: continue
+            val lm = NOVEL_LINK.matcher(block)
+            if (!lm.find()) continue
+            val aid = lm.group(2) ?: continue
+            if (out.containsKey(aid)) continue
+
+            var title = ""
+            val tm = BOOK_TITLE.matcher(block)
+            if (tm.find()) title = stripTags(tm.group(1) ?: "")
+            if (title.isBlank()) {
+                // 退化为 a 标签文本 / img alt
+                val im = LAZY_IMG.matcher(block)
+                if (im.find()) title = unescape(im.group(2) ?: "")
+            }
+
+            var cover = ""
+            val im = LAZY_IMG.matcher(block)
+            if (im.find()) cover = absUrl(im.group(1) ?: "")
+
+            var desc = ""
+            val dm = BOOK_DESC.matcher(block)
+            if (dm.find()) desc = stripTags(dm.group(1) ?: "")
+
+            var author = ""
+            val am = BOOK_AUTHOR.matcher(block)
+            if (am.find()) author = stripTags(am.group(1) ?: "")
+
+            var score = ""
+            val sm = BOOK_SCORE.matcher(block)
+            if (sm.find()) score = unescape(sm.group(1) ?: "").trim()
+
+            if (title.isBlank()) continue
+            out[aid] = BiliBookCard(
+                aid = aid,
+                title = title,
+                cover = cover,
+                author = author,
+                brief = desc,
+                score = score,
+            )
+        }
+        return out.values.toList()
+    }
+
+    // ---------- 详情页 ----------
+
+    private fun meta(html: String, prop: String): String? {
+        val m = Pattern.compile(
+            "<meta[^>]+property=\"$prop\"[^>]*content=\"([^\"]*)\"",
+            Pattern.CASE_INSENSITIVE,
+        ).matcher(html)
+        return if (m.find()) unescape(m.group(1) ?: "").trim().ifBlank { null } else null
+    }
+
+    fun parseBookDetail(html: String, aid: String): BiliBookDetail {
+        val title = meta(html, "og:novel:book_name")
+            ?: meta(html, "og:title")
+            ?: run {
+                val m = Pattern.compile("<h1[^>]*class=\"[^\"]*book-title[^\"]*\"[^>]*>(.*?)</h1>", Pattern.DOTALL)
+                    .matcher(html)
+                if (m.find()) stripTags(m.group(1) ?: "") else ""
+            }
+        val cover = meta(html, "og:image") ?: run {
+            val m = Pattern.compile("<img[^>]+class=\"[^\"]*book-cover[^\"]*\"[^>]*src=\"([^\"]+)\"")
+                .matcher(html)
+            if (m.find()) absUrl(m.group(1) ?: "") else ""
+        }
+        val author = meta(html, "og:novel:author") ?: ""
+        val status = meta(html, "og:novel:status") ?: ""
+        val lastChapter = meta(html, "og:novel:latest_chapter_name") ?: ""
+        val lastChapterUrl = meta(html, "og:novel:latest_chapter_url").orEmpty()
+        val updated = parseTime(meta(html, "og:novel:update_time"))
+
+        // 简介：<section id="bookSummary" ...><content>...</content>
+        var brief = ""
+        val bm = Pattern.compile(
+            "<section[^>]*id=\"bookSummary\"[^>]*>(.*?)</section>",
+            Pattern.DOTALL,
+        ).matcher(html)
+        if (bm.find()) {
+            val inner = bm.group(1) ?: ""
+            val cm = Pattern.compile("<content>(.*?)</content>", Pattern.DOTALL).matcher(inner)
+            brief = if (cm.find()) stripTags(cm.group(1) ?: "") else stripTags(inner)
+        }
+        if (brief.isBlank()) brief = meta(html, "og:description").orEmpty()
+
+        return BiliBookDetail(
+            aid = aid,
+            title = title,
+            cover = cover,
+            author = author,
+            status = status,
+            brief = brief,
+            lastChapter = lastChapter,
+            lastChapterUrl = lastChapterUrl,
+            updatedAt = updated,
+        )
+    }
+
+    private fun parseTime(raw: String?): Long {
+        val s = raw?.trim().orEmpty()
+        if (s.isEmpty()) return 0L
+        return runCatching {
+            SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).parse(s)?.time ?: 0L
+        }.getOrDefault(0L)
+    }
+
+    // ---------- 目录页 ----------
+
+    private val VOLUME_BLOCK = Pattern.compile(
+        "<div[^>]*class=\"[^\"]*catalog-volume[^\"]*\"[^>]*>(.*?)(?=<div[^>]*class=\"[^\"]*catalog-volume|$)",
+        Pattern.DOTALL,
+    )
+    private val VOLUME_HEADING = Pattern.compile(
+        "<h3[^>]*>(.*?)</h3>",
+        Pattern.DOTALL,
+    )
+    private val VOLUME_LINK = Pattern.compile(
+        "<a[^>]+href=\"(/novel/\\d+/vol_(\\d+)\\.html)\"",
+    )
+    private val CHAPTER_LINK = Pattern.compile(
+        "<a[^>]+href=\"(/novel/\\d+/(\\d+)\\.html)\"[^>]*>\\s*<span[^>]*class=\"[^\"]*chapter-index[^\"]*\"[^>]*>(.*?)</span>",
+        Pattern.DOTALL,
+    )
+
+    fun parseCatalog(html: String): BiliCatalog {
+        val volumes = mutableListOf<BiliVolume>()
+        val m = VOLUME_BLOCK.matcher(html)
+        while (m.find()) {
+            val block = m.group(1) ?: continue
+            // 卷名：第一个 <h3>
+            val hm = VOLUME_HEADING.matcher(block)
+            val name = if (hm.find()) stripTags(hm.group(1) ?: "") else "卷"
+            // 卷链接：优先 h3 内的 a，其次块内第一个 vol_ 链接
+            var volumeUrl = ""
+            val vm = VOLUME_LINK.matcher(block)
+            if (vm.find()) volumeUrl = vm.group(1) ?: ""
+            if (volumeUrl.isBlank()) continue
+
+            val chapters = mutableListOf<BiliChapterLink>()
+            val cm = CHAPTER_LINK.matcher(block)
+            while (cm.find()) {
+                val href = cm.group(1) ?: continue
+                val cName = stripTags(cm.group(3) ?: "")
+                if (cName.isBlank()) continue
+                chapters.add(BiliChapterLink(url = href, name = cName))
+            }
+            if (chapters.isEmpty()) continue
+            volumes.add(BiliVolume(volumeUrl = volumeUrl, name = name, chapters = chapters))
+        }
+        return BiliCatalog(volumes = volumes)
+    }
+
+    // ---------- 章节页 ----------
+
+    private val ACONTENT = Pattern.compile(
+        "<div[^>]*id=\"acontent\"[^>]*>(.*?)</div>",
+        Pattern.DOTALL,
+    )
+    private val CONTENT_IMG = Pattern.compile(
+        "<img[^>]+class=\"[^\"]*imagecontent[^\"]*\"[^>]*src=\"([^\"]+)\"",
+    )
+    private val READ_PARAMS = Pattern.compile(
+        "ReadParams\\s*=\\s*\\{([^}]*)\\}",
+    )
+    private val ATITLE = Pattern.compile(
+        "<h1[^>]*id=\"atitle\"[^>]*>(.*?)</h1>",
+        Pattern.DOTALL,
+    )
+
+    fun parseChapter(html: String): BiliChapterPage {
+        // ReadParams
+        var chapterId = ""
+        var chapterName = ""
+        var prevUrl = ""
+        var nextUrl = ""
+        val rm = READ_PARAMS.matcher(html)
+        if (rm.find()) {
+            val body = rm.group(1).orEmpty()
+            chapterId = rp(body, "chapterid")
+            chapterName = rp(body, "chaptername")
+            prevUrl = rp(body, "url_previous")
+            nextUrl = rp(body, "url_next")
+        }
+
+        // 正文
+        var paragraphs = emptyList<String>()
+        val images = mutableListOf<String>()
+        val am = ACONTENT.matcher(html)
+        if (am.find()) {
+            val content = am.group(1).orEmpty()
+            // 先取图床
+            val im = CONTENT_IMG.matcher(content)
+            while (im.find()) images.add(absUrl(im.group(1) ?: ""))
+            // 再取 <p> 文本
+            if (images.isEmpty()) {
+                paragraphs = extractParagraphs(content)
+            }
+        }
+
+        if (chapterName.isBlank()) {
+            val tm = ATITLE.matcher(html)
+            if (tm.find()) chapterName = stripTags(tm.group(1) ?: "")
+        }
+        return BiliChapterPage(
+            chapterId = chapterId,
+            title = chapterName,
+            paragraphs = paragraphs,
+            imageUrls = images,
+            prevUrl = prevUrl,
+            nextUrl = nextUrl,
+        )
+    }
+
+    private fun extractParagraphs(content: String): List<String> {
+        val out = mutableListOf<String>()
+        val pm = Pattern.compile("<p[^>]*>(.*?)</p>", Pattern.DOTALL).matcher(content)
+        while (pm.find()) {
+            val t = stripTags(pm.group(1) ?: "")
+            if (t.isNotBlank()) out.add(t)
+        }
+        return out
+    }
+
+    private fun rp(body: String, key: String): String {
+        val m = Pattern.compile("$key\\s*:\\s*'([^']*)'").matcher(body)
+        return if (m.find()) m.group(1) ?: "" else ""
+    }
+}

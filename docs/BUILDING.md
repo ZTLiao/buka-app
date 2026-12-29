@@ -93,11 +93,32 @@ ABI=arm64-v8a bash tools/re/build_all.sh   # 只编一个 ABI
 
 ## 发布流程（维护者）
 
-1. 更新 `app/build.gradle.kts` 的 `versionCode` / `versionName` 与 `CHANGELOG.md`；
-2. `./gradlew clean assembleRelease`；
-3. 验证签名与 `aapt2 dump badging` 的应用名 / 版本 / 图标；
-4. 提交、打 tag（`vX.Y.Z`）并推送；
-5. 在 GitHub Releases 新建对应 tag 的发布，上传 `app-release.apk`，正文复制 `CHANGELOG.md` 对应小节。
+1. 更新 `app/build.gradle.kts` 的 `versionCode`（递增）/ `versionName` 与 `CHANGELOG.md`；
+2. 运行单元测试：`./gradlew testDebugUnitTest`；
+3. `./gradlew clean assembleRelease`；
+4. 验证签名与 `aapt2 dump badging` 的应用名 / 版本 / 图标：
+
+   ```bash
+   $ANDROID_HOME/build-tools/35.0.0/apksigner verify --print-certs \
+       app/build/outputs/apk/release/app-release.apk
+   $ANDROID_HOME/build-tools/35.0.0/aapt2 dump badging \
+       app/build/outputs/apk/release/app-release.apk | head -5
+   ```
+
+5. 提交（建议提交信息 `release: vX.Y.Z`）、打 tag（`vX.Y.Z`）并推送：
+   `git push origin main --tags`；
+6. 在 GitHub Releases 新建对应 tag 的发布，上传 `app-release.apk`（保持文件名不变，
+   Releases 页的下载链接与 README 一致），正文复制 `CHANGELOG.md` 对应小节。
+
+### 当前版本记录
+
+| 版本 | versionCode | 日期 | 说明 |
+| --- | --- | --- | --- |
+| v1.0.0 | 1 | 2026-12-28 | 首个公开版本 |
+| v1.1.0 | 2 | 2026-12-29 | 搜索筛选/联想、评论互动、资料修改、云同步、书架分组、全局夜间模式 |
+
+> Release APK 使用仓库根目录 `keystore.properties` 指定的签名；CI 中无 keystore，
+> 只构建未签名包用于检查编译，不会自动发布 Release。
 
 ## 常见问题
 
