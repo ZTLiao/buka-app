@@ -79,6 +79,7 @@ data class ComicDto(
 @Serializable
 data class LastChapterDto(
     val uuid: String? = null,
+    val id: String? = null,
     val name: String? = null,
     val ordered: Double? = null,
 )
@@ -228,6 +229,7 @@ data class BookDto(
     val total: Int? = null,
     val popular: Int? = null,
     val datetime_updated: String? = null,
+    val theme: List<JsonElement>? = null,
 ) {
     val path: String get() = path_word ?: pathWord.orEmpty()
     val displayName: String get() = name ?: title.orEmpty()

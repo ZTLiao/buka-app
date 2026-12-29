@@ -172,8 +172,11 @@ fun DetailRoute(
                         },
                     )
                 } else if (detail != null) {
-                    val readTarget = ui.chapters.firstOrNull { it.uuid == ui.readChapterUuid }
-                        ?: ui.chapters.firstOrNull()
+                    val firstChapterUuid = ui.chapters.firstOrNull()?.uuid
+                        ?: detail.groups.firstOrNull()?.let { g -> ui.volumeChapters[g.pathWord]?.firstOrNull()?.uuid }
+                    val readTargetUuid = ui.readChapterUuid.takeIf { u ->
+                        u.isNotBlank() && (ui.chapters.isEmpty() || ui.chapters.any { it.uuid == u })
+                    } ?: firstChapterUuid
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
@@ -240,8 +243,8 @@ fun DetailRoute(
                                     modifier = Modifier.weight(1.8f),
                                     icon = if (ui.kind == ContentKind.NOVEL) Icons.Rounded.MenuBook else Icons.Rounded.PlayArrow,
                                     onClick = {
-                                        if (readTarget != null) {
-                                            onOpenReader(ui.kind, ui.pathWord, readTarget.uuid, detail.item.title)
+                                        if (readTargetUuid != null) {
+                                            onOpenReader(ui.kind, ui.pathWord, readTargetUuid, detail.item.title)
                                         }
                                     },
                                 )
@@ -263,7 +266,7 @@ fun DetailRoute(
                                     ) {
                                         items(detail.suggestions, key = { it.pathWord }) { s ->
                                             SuggestionCard(s) {
-                                                onOpenDetail(ContentKind.COMIC, s.pathWord, s.title)
+                                                onOpenDetail(s.kind, s.pathWord, s.title)
                                             }
                                         }
                                     }
@@ -299,12 +302,18 @@ fun DetailRoute(
                                 ContentKind.NOVEL -> novelChapterItems(
                                     chapters = ui.chapters,
                                     groups = detail.groups,
+                                    volumeChapters = ui.volumeChapters,
+                                    volumeLoading = ui.volumeLoading,
+                                    lazyVolumes = ui.lazyNovelVolumes,
                                     reverse = reverse,
                                     readUuid = ui.readChapterUuid,
                                     collapsed = collapsedVolumes,
                                     onToggleVolume = { key ->
-                                        collapsedVolumes[key] = collapsedVolumes[key] != true
+                                        val effectiveCollapsed = collapsedVolumes[key]
+                                            ?: (ui.lazyNovelVolumes && !ui.volumeChapters.containsKey(key))
+                                        collapsedVolumes[key] = !effectiveCollapsed
                                     },
+                                    onLoadVolume = { key -> vm.loadNovelVolume(key) },
                                     onToggleReverse = { reverse = !reverse },
                                     onOpen = { ch ->
                                         onOpenReader(ui.kind, ui.pathWord, ch.uuid, detail.item.title)
@@ -1007,10 +1016,14 @@ private fun ComicChapterCell(
 private fun LazyListScope.novelChapterItems(
     chapters: List<ChapterItem>,
     groups: List<ChapterGroup>,
+    volumeChapters: Map<String, List<ChapterItem>>,
+    volumeLoading: Set<String>,
+    lazyVolumes: Boolean,
     reverse: Boolean,
     readUuid: String,
     collapsed: Map<String, Boolean>,
     onToggleVolume: (String) -> Unit,
+    onLoadVolume: (String) -> Unit,
     onToggleReverse: () -> Unit,
     onOpen: (ChapterItem) -> Unit,
 ) {
@@ -1023,7 +1036,7 @@ private fun LazyListScope.novelChapterItems(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "共 ${chapters.size} 章",
+                if (lazyVolumes) "共 ${groups.size} 卷" else "共 ${chapters.size} 章",
                 color = BukaColors.ListTitle,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -1047,26 +1060,52 @@ private fun LazyListScope.novelChapterItems(
     }
     val orderedGroups = if (reverse) groups.reversed() else groups
     orderedGroups.forEach { g ->
-        val chs = chapters.filter { it.groupPathWord == g.pathWord }
+        val cached = volumeChapters[g.pathWord]
+        val loaded = !lazyVolumes || cached != null
+        val chs = (cached ?: chapters.filter { it.groupPathWord == g.pathWord })
             .let { if (reverse) it.reversed() else it }
-        if (chs.isEmpty()) return@forEach
-        val isCollapsed = collapsed[g.pathWord] == true
+        if (!lazyVolumes && chs.isEmpty()) return@forEach
+        val isLoading = g.pathWord in volumeLoading
+        val isCollapsed = collapsed[g.pathWord] ?: (lazyVolumes && !loaded)
         item(key = "volume_${g.pathWord}") {
             VolumeHeader(
                 name = g.name.ifBlank { "正文" },
                 count = chs.size,
+                loaded = loaded,
+                loading = isLoading,
                 collapsed = isCollapsed,
-                onToggle = { onToggleVolume(g.pathWord) },
+                onToggle = {
+                    if (lazyVolumes && !loaded) onLoadVolume(g.pathWord)
+                    onToggleVolume(g.pathWord)
+                },
             )
         }
         if (!isCollapsed) {
-            chs.forEach { ch ->
-                item(key = "novel_${ch.uuid}") {
-                    NovelChapterRow(
-                        ch = ch,
-                        isRead = readUuid.isNotBlank() && ch.uuid == readUuid,
-                        onClick = { onOpen(ch) },
-                    )
+            when {
+                isLoading && chs.isEmpty() -> item(key = "volume_loading_${g.pathWord}") {
+                    Box(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("正在加载本卷章节…", color = BukaColors.Text, fontSize = 12.sp)
+                    }
+                }
+                lazyVolumes && loaded && chs.isEmpty() -> item(key = "volume_empty_${g.pathWord}") {
+                    Box(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("本卷暂无章节", color = BukaColors.Text, fontSize = 12.sp)
+                    }
+                }
+                else -> chs.forEach { ch ->
+                    item(key = "novel_${ch.uuid}") {
+                        NovelChapterRow(
+                            ch = ch,
+                            isRead = readUuid.isNotBlank() && ch.uuid == readUuid,
+                            onClick = { onOpen(ch) },
+                        )
+                    }
                 }
             }
         }
@@ -1079,6 +1118,8 @@ private fun VolumeHeader(
     count: Int,
     collapsed: Boolean,
     onToggle: () -> Unit,
+    loaded: Boolean = true,
+    loading: Boolean = false,
 ) {
     Row(
         Modifier
@@ -1101,7 +1142,11 @@ private fun VolumeHeader(
             modifier = Modifier.weight(1f),
         )
         Text(
-            "$count 章",
+            when {
+                loading -> "加载中…"
+                !loaded -> "点击加载"
+                else -> "$count 章"
+            },
             color = BukaColors.Text,
             fontSize = 12.sp,
         )

@@ -221,8 +221,9 @@ class BukaRepository @Inject constructor(
     }
 
     /**
-     * 轻小说搜索页解析：命中站点图片验证码页时抛出 [BiliSearchCaptchaRequired]，
-     * 携带 challenge 与验证码图片供上层弹窗验证。
+     * 轻小说搜索（双源合并）：拷贝漫画 /api/v3/search/books + 哔哩轻小说站点搜索。
+     *  - 哔哩轻小说命中图片验证码时抛出 [BiliSearchCaptchaRequired]，携带已拿到的拷贝漫画结果
+     *  - 分页按 [BILI_PAGE_SIZE] 推进：拷贝漫画用 limit/offset，哔哩轻小说用页码
      */
     private suspend fun novelSearchPage(
         q: String,
@@ -230,17 +231,47 @@ class BukaRepository @Inject constructor(
         finished: Boolean?,
         ordering: String?,
     ): SearchPage {
+        val cmOffset = (page - 1) * BILI_PAGE_SIZE
+        val cmDto = runCatching {
+            api.request { it.searchBooks(query = q, limit = BILI_PAGE_SIZE, offset = cmOffset) }
+        }.getOrNull()
+        val cmRaw = cmDto?.list.orEmpty()
+        val cmItems = cmRaw
+            .mapNotNull { it.toShelfItem(ContentKind.NOVEL) }
+            .filter { it.pathWord.isNotBlank() && it.title.isNotBlank() }
+        val cmHasMore = (cmDto?.total ?: 0) > cmOffset + cmRaw.size
+
         val html = bili.search(q, page)
         val challenge = BiliNovelParser.parseSearchChallenge(html)
         if (challenge != null) {
             val image = runCatching { bili.fetchSearchCaptchaImage(challenge) }.getOrDefault(ByteArray(0))
-            throw BiliSearchCaptchaRequired(challenge, image)
+            throw BiliSearchCaptchaRequired(challenge, image, partialItems = cmItems)
         }
-        val raw = BiliNovelParser.parseBookList(html).map { it.toShelfItem() }
+        val biliItems = BiliNovelParser.parseBookList(html).map { it.toShelfItem() }
+        val merged = (biliItems + cmItems)
+            .filterShelf(finished)
+            .distinctBy { novelTitleKey(it.title).ifBlank { it.pathWord } }
+            .let { sortShelfItems(it, ordering) }
+        val hasMore = biliItems.size >= BILI_PAGE_SIZE || cmHasMore
         return SearchPage(
-            items = sortShelfItems(raw.filterShelf(finished), ordering),
-            rawCount = raw.size,
+            items = merged,
+            rawCount = if (hasMore) BILI_PAGE_SIZE else minOf(maxOf(biliItems.size, cmItems.size), BILI_PAGE_SIZE - 1),
         )
+    }
+
+    /** 轻小说跨源去重键：忽略大小写与标点空白 */
+    private fun novelTitleKey(title: String): String = title.lowercase().filter { it.isLetterOrDigit() }
+
+    /**
+     * 轻小说来源判定：pathWord 为纯数字 aid（或旧版 /novel/{aid} 链接）走哔哩轻小说；
+     * 其余 slug（拷贝漫画 path_word）走拷贝漫画书库接口。
+     */
+    fun isCopyNovel(pathWord: String): Boolean {
+        val p = pathWord.trim()
+        if (p.isEmpty()) return false
+        if (p.toIntOrNull() != null) return false
+        if (Regex("novel/(\\d+)").containsMatchIn(p)) return false
+        return true
     }
 
     /**
@@ -305,8 +336,19 @@ class BukaRepository @Inject constructor(
         if (q.isBlank()) return emptyList()
         return runCatching {
             if (kind == ContentKind.NOVEL) {
-                val html = bili.search(q, page = 1)
-                BiliNovelParser.parseBookList(html).map { it.title }.filter { it.isNotBlank() }.distinct().take(8)
+                val biliTitles = runCatching {
+                    val html = bili.search(q, page = 1)
+                    BiliNovelParser.parseBookList(html).map { it.title }
+                }.getOrDefault(emptyList())
+                val copyTitles = runCatching {
+                    api.request { it.searchBooks(query = q, limit = 8, offset = 0) }
+                        .list.orEmpty().mapNotNull { row ->
+                            row.book?.displayName?.takeIf { it.isNotBlank() }
+                                ?: row.name?.takeIf { it.isNotBlank() }
+                                ?: row.title?.takeIf { it.isNotBlank() }
+                        }
+                }.getOrDefault(emptyList())
+                (biliTitles + copyTitles).filter { it.isNotBlank() }.distinct().take(8)
             } else {
                 api.request { it.searchComic(query = q, limit = 8, offset = 0) }
                     .list.orEmpty()
@@ -357,9 +399,10 @@ class BukaRepository @Inject constructor(
         else -> items
     }
 
-    /** 书籍详情：漫画走 CopyManga，轻小说走哔哩轻小说 */
+    /** 书籍详情：漫画走 CopyManga，轻小说走哔哩轻小说 / 拷贝漫画（按 pathWord 来源） */
     suspend fun detail(kind: ContentKind, pathWord: String): DetailPage {
         if (kind == ContentKind.NOVEL) {
+            if (isCopyNovel(pathWord)) return copyNovelDetail(pathWord)
             val aid = biliAid(pathWord)
             val detailHtml = bili.fetchHtml("/novel/$aid.html")
             val detail = BiliNovelParser.parseBookDetail(detailHtml, aid)
@@ -493,20 +536,31 @@ class BukaRepository @Inject constructor(
         pathWord: String,
         groupPath: String,
         offset: Int = 0,
-    ): List<ChapterItem> = if (kind == ContentKind.COMIC) {
-        api.request { it.groupChapters(pathWord, groupPath, limit = 100, offset = offset) }
+    ): List<ChapterItem> = when {
+        kind == ContentKind.COMIC -> api.request { it.groupChapters(pathWord, groupPath, limit = 100, offset = offset) }
             .list.orEmpty().map { it.toChapter(groupPath) }
-    } else {
-        // 轻小说：detail() 已返回完整章节列表；这里再拉一次目录保持接口一致（拍平）
-        val aid = biliAid(pathWord)
-        val catalogHtml = bili.fetchHtml("/novel/$aid/catalog", referer = biliUrl("/novel/$aid.html"))
-        val catalog = BiliNovelParser.parseCatalog(catalogHtml)
-        catalog.volumes.flatMapIndexed { vIdx, vol ->
-            val groupPath = vol.volumeUrl.ifBlank { "vol_$vIdx" }
-            vol.chapters.map { ch ->
-                ChapterItem(uuid = ch.url, name = ch.name, ordered = vIdx.toDouble(), groupPathWord = groupPath)
+        isCopyNovel(pathWord) -> copyNovelChapters(pathWord, groupPath)
+        else -> {
+            // 哔哩轻小说：detail() 已返回完整章节列表；这里再拉一次目录保持接口一致（拍平）
+            val aid = biliAid(pathWord)
+            val catalogHtml = bili.fetchHtml("/novel/$aid/catalog", referer = biliUrl("/novel/$aid.html"))
+            val catalog = BiliNovelParser.parseCatalog(catalogHtml)
+            catalog.volumes.flatMapIndexed { vIdx, vol ->
+                val groupPath = vol.volumeUrl.ifBlank { "vol_$vIdx" }
+                vol.chapters.map { ch ->
+                    ChapterItem(uuid = ch.url, name = ch.name, ordered = vIdx.toDouble(), groupPathWord = groupPath)
+                }
             }
         }
+    }
+
+    /** 轻小说目录：哔哩轻小说返回全书目录；拷贝漫画返回章节所在卷的目录 */
+    suspend fun novelCatalog(kind: ContentKind, pathWord: String, chapterUuid: String): List<ChapterItem> {
+        if (kind == ContentKind.NOVEL && isCopyNovel(pathWord)) {
+            val volumeId = chapterUuid.substringBefore(':')
+            return if (volumeId.isBlank()) emptyList() else chapters(kind, pathWord, volumeId, 0)
+        }
+        return allChapters(kind, pathWord)
     }
 
     suspend fun chapterContent(pathWord: String, chapterUuid: String): MangaReaderPage {
@@ -528,6 +582,7 @@ class BukaRepository @Inject constructor(
      *  - 上/下章由章节页内联 ReadParams 的 url_previous / url_next 提供
      */
     suspend fun novelVolume(pathWord: String, volumeId: String): NovelTextPage {
+        if (isCopyNovel(pathWord)) return copyNovelChapter(pathWord, volumeId)
         val aid = biliAid(pathWord)
         val url = if (volumeId.startsWith("/")) volumeId else "/novel/$aid/$volumeId.html"
         val html = bili.fetchHtml(url, referer = biliUrl("/novel/$aid/catalog"))
@@ -541,19 +596,26 @@ class BukaRepository @Inject constructor(
         )
     }
 
-    /** 评论：漫画走 CopyManga；轻小说走哔哩轻小说章评 AJAX（按最新章节 cid 拉取） */
+    /** 评论：漫画走 CopyManga；轻小说走哔哩轻小说章评 / 拷贝漫画书评 */
     suspend fun comments(kind: ContentKind, uuid: String, offset: Int = 0): List<CommentItem> {
         if (uuid.isBlank()) return emptyList()
         if (kind == ContentKind.NOVEL) {
-            // uuid 约定为详情页 lastChapterUrl（/novel/{aid}/{cid}.html），章评按章节拉取
-            val m = Regex("/novel/(\\d+)/(\\d+)\\.html").find(uuid) ?: return emptyList()
-            val aid = m.groupValues[1]
-            val cid = m.groupValues[2]
-            val pageSize = 5
-            val page = offset / pageSize + 1
-            return runCatching { bili.fetchComments(cid = cid, aid = aid, pageSize = pageSize, page = page) }
-                .getOrDefault(emptyList())
-                .map { CommentItem(it.author, it.content, it.time, it.likes) }
+            // 哔哩轻小说：uuid 约定为最新章节地址 /novel/{aid}/{cid}.html，章评按章节拉取
+            val m = Regex("/novel/(\\d+)/(\\d+)\\.html").find(uuid)
+            if (m != null) {
+                val aid = m.groupValues[1]
+                val cid = m.groupValues[2]
+                val pageSize = 5
+                val page = offset / pageSize + 1
+                return runCatching { bili.fetchComments(cid = cid, aid = aid, pageSize = pageSize, page = page) }
+                    .getOrDefault(emptyList())
+                    .map { CommentItem(it.author, it.content, it.time, it.likes) }
+            }
+            // 拷贝漫画轻小说：uuid 为作品 uuid（/api/v3/bookcomments）
+            return runCatching {
+                api.request { it.bookComments(bookId = uuid, limit = 20, offset = offset) }
+                    .list.orEmpty().map { it.toCommentItem() }
+            }.getOrDefault(emptyList())
         }
         return runCatching {
             api.request { it.comments(comicId = uuid, limit = 20, offset = offset) }
@@ -1092,6 +1154,168 @@ class BukaRepository @Inject constructor(
 
     suspend fun fetchCdnBytes(url: String): ByteArray = api.fetchBytes(url)
 
+    // ---------- 拷贝漫画轻小说辅助 ----------
+
+    /** 拷贝漫画轻小说缓存：卷列表 / 卷详情（含 txt_addr 与 contents） / 卷 TXT 文本行 */
+    private val copyVolumesCache = java.util.concurrent.ConcurrentHashMap<String, List<VolumeDto>>()
+    private val copyVolumeCache = java.util.concurrent.ConcurrentHashMap<String, VolumeDto>()
+    private val copyVolumeTxtCache = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+
+    /** 拷贝漫画轻小说详情：书籍信息 + 卷列表（章节按卷懒加载） */
+    private suspend fun copyNovelDetail(pathWord: String): DetailPage {
+        val dto = api.request { it.bookDetail(pathWord) }
+        val book = dto.book ?: throw IllegalStateException("作品不存在")
+        val volumes = copyVolumes(pathWord)
+        val groups = volumes.mapIndexed { idx, vol ->
+            ChapterGroup(
+                pathWord = vol.id.orEmpty().ifBlank { "vol_$idx" },
+                name = vol.name.orEmpty().trim().ifBlank { "第${idx + 1}卷" },
+                count = 0,
+            )
+        }
+        val themes = book.theme.orEmpty().mapNotNull { it.themeName() }.distinct().take(8)
+        val suggestions = dto.suggestion.orEmpty()
+            .filter { it.path.isNotBlank() && it.displayName.isNotBlank() }
+            .map { it.toShelfItem(ContentKind.NOVEL) }
+            .distinctBy { it.pathWord }
+            .take(10)
+        return DetailPage(
+            item = book.toShelfItem(ContentKind.NOVEL).copy(pathWord = pathWord),
+            groups = groups,
+            chapters = emptyList(),
+            isCollected = dto.is_collect == true,
+            suggestions = suggestions,
+            themes = themes,
+        )
+    }
+
+    private suspend fun copyVolumes(pathWord: String): List<VolumeDto> {
+        copyVolumesCache[pathWord]?.let { return it }
+        val list = api.request { it.bookVolumes(pathWord) }.list.orEmpty()
+        if (list.isNotEmpty()) copyVolumesCache[pathWord] = list
+        return list
+    }
+
+    private suspend fun copyVolume(pathWord: String, volumeId: String): VolumeDto {
+        val key = "$pathWord:$volumeId"
+        copyVolumeCache[key]?.let { return it }
+        val dto = api.request { it.bookVolumeContent(pathWord, volumeId) }
+        val volume = dto.volume ?: VolumeDto(id = volumeId)
+        copyVolumeCache[key] = volume
+        return volume
+    }
+
+    private suspend fun copyVolumeContents(pathWord: String, volumeId: String): List<VolumeContentItemDto> =
+        copyVolume(pathWord, volumeId).contents.orEmpty()
+
+    /** 卷内条目 → 章节列表：文本章节 uuid="{volumeId}:{index}"，插图条目同样可作为章节打开 */
+    private suspend fun copyNovelChapters(pathWord: String, volumeId: String): List<ChapterItem> {
+        if (volumeId.isBlank()) return emptyList()
+        val contents = copyVolumeContents(pathWord, volumeId)
+        return contents.mapIndexed { idx, item ->
+            ChapterItem(
+                uuid = "$volumeId:$idx",
+                name = item.name.orEmpty().trim().ifBlank { "第${idx + 1}节" },
+                ordered = idx.toDouble(),
+                groupPathWord = volumeId,
+            )
+        }
+    }
+
+    /**
+     * 拷贝漫画轻小说正文：chapterUuid 形如 "{volumeId}:{index}"。
+     *  - content_type=1 文本章节：下载卷 TXT（txt_addr），按 start_lines/end_lines 行号切分
+     *  - content_type=2 插图：直接返回图片地址
+     */
+    private suspend fun copyNovelChapter(pathWord: String, chapterUuid: String): NovelTextPage {
+        val volumeId = chapterUuid.substringBefore(':')
+        val index = chapterUuid.substringAfter(':', "").toIntOrNull()
+            ?: throw IllegalStateException("章节不存在")
+        val volume = copyVolume(pathWord, volumeId)
+        val contents = volume.contents.orEmpty()
+        val item = contents.getOrNull(index) ?: throw IllegalStateException("章节不存在")
+        val title = item.name.orEmpty().trim().ifBlank { "第${index + 1}节" }
+        val prevId = copyNovelNeighbor(pathWord, volumeId, index, -1)
+        val nextId = copyNovelNeighbor(pathWord, volumeId, index, 1)
+        if (item.content_type == 2) {
+            return NovelTextPage(
+                title = title,
+                paragraphs = emptyList(),
+                imageUrls = listOfNotNull(item.content?.takeIf { it.isNotBlank() }),
+                prevVolumeId = prevId,
+                nextVolumeId = nextId,
+            )
+        }
+        val inline = item.content?.takeIf { it.isNotBlank() }
+        val paragraphs = if (inline != null) {
+            inline.split('\n').map { it.trim() }.filter { it.isNotBlank() }
+        } else {
+            copyNovelParagraphs(volume, item, title)
+        }
+        return NovelTextPage(
+            title = title,
+            paragraphs = paragraphs,
+            prevVolumeId = prevId,
+            nextVolumeId = nextId,
+        )
+    }
+
+    /** 从卷 TXT 中按行号切出章节正文，去掉空行与重复的章节标题行 */
+    private suspend fun copyNovelParagraphs(
+        volume: VolumeDto,
+        item: VolumeContentItemDto,
+        title: String,
+    ): List<String> {
+        val lines = copyVolumeLines(volume)
+        if (lines.isEmpty()) return emptyList()
+        val total = lines.size
+        val start = ((item.start_lines ?: 1) - 1).coerceIn(0, total)
+        val end = (item.end_lines ?: total).coerceIn(start, total)
+        val out = ArrayList<String>()
+        var titleChecked = false
+        for (raw in lines.subList(start, end)) {
+            val t = raw.trim()
+            if (t.isEmpty()) continue
+            if (!titleChecked) {
+                titleChecked = true
+                if (t == title) continue
+            }
+            out.add(t)
+        }
+        return out
+    }
+
+    private suspend fun copyVolumeLines(volume: VolumeDto): List<String> {
+        val txtAddr = volume.txt_addr.orEmpty()
+        if (txtAddr.isBlank()) return emptyList()
+        copyVolumeTxtCache[txtAddr]?.let { return it }
+        val bytes = api.fetchBytes(txtAddr)
+        val encoding = volume.txt_encoding?.takeIf { it.isNotBlank() } ?: "UTF-8"
+        val decoded = runCatching { String(bytes, Charset.forName(encoding)) }.getOrNull()
+        val text = if (decoded == null || (encoding != "UTF-8" && decoded.contains('\uFFFD'))) {
+            String(bytes, Charsets.UTF_8)
+        } else {
+            decoded
+        }
+        val lines = text.removePrefix("\uFEFF").split('\n').map { it.trimEnd('\r') }
+        copyVolumeTxtCache[txtAddr] = lines
+        return lines
+    }
+
+    /** 上/下一章：卷内顺序相邻；卷首/卷尾跨卷取上一卷末章 / 下一卷首章 */
+    private suspend fun copyNovelNeighbor(pathWord: String, volumeId: String, index: Int, delta: Int): String? {
+        val contents = copyVolumeContents(pathWord, volumeId)
+        val nextIndex = index + delta
+        if (nextIndex in contents.indices) return "$volumeId:$nextIndex"
+        val volumes = copyVolumes(pathWord)
+        val current = volumes.firstOrNull { it.id == volumeId } ?: return null
+        val targetId = (if (delta < 0) current.prev else current.next)?.takeIf { it.isNotBlank() } ?: return null
+        val targetContents = copyVolumeContents(pathWord, targetId)
+        val targetIndex = if (delta < 0) targetContents.lastIndex else 0
+        if (targetIndex < 0) return null
+        return "$targetId:$targetIndex"
+    }
+
     // ---------- 哔哩轻小说辅助 ----------
 
     /**
@@ -1169,7 +1393,7 @@ private fun BookDto.toShelfItem(kind: ContentKind): ShelfItem = ShelfItem(
     status = statusText,
     brief = brief.orEmpty(),
     lastChapter = last_chapter?.name ?: latest_volume?.name.orEmpty(),
-    lastChapterUuid = last_chapter?.uuid ?: latest_volume?.id.orEmpty(),
+    lastChapterUuid = last_chapter?.uuid ?: last_chapter?.id ?: latest_volume?.id.orEmpty(),
     updatedAt = parseTimeMillis(datetime_updated),
     popular = popular ?: 0,
 )

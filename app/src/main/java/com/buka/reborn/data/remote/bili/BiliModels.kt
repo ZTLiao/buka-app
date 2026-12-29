@@ -1,5 +1,7 @@
 package com.buka.reborn.data.remote.bili
 
+import com.buka.reborn.domain.model.ShelfItem
+
 /**
  * 哔哩轻小说（www.bilinovel.net）免登录资源模型。
  * 字段命名对齐站点页面结构，由 BiliNovelParser 从 HTML 解析而来。
@@ -67,8 +69,10 @@ data class BiliComment(
 /**
  * 轻小说搜索命中站点图片验证码页。
  * 上层弹出验证码弹窗，用户输入后调用验证接口；通过后站点写入免验证 Cookie（30 分钟）。
+ * [partialItems] 为同一次搜索中拷贝漫画源已返回的结果，验证弹窗期间仍可展示。
  */
 class BiliSearchCaptchaRequired(
     val challenge: String,
     val image: ByteArray,
+    val partialItems: List<ShelfItem> = emptyList(),
 ) : Exception("轻小说搜索需要输入验证码")

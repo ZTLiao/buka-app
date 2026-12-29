@@ -1263,7 +1263,9 @@ private fun shelfReadState(fav: FavoriteEntity, hist: HistoryEntity?): ShelfRead
     val readUuid = hist!!.chapterUuid.trim()
     val readName = hist.chapterName.trim()
     val same = when {
-        latestUuid.isNotEmpty() && readUuid.isNotEmpty() -> latestUuid == readUuid
+        // 拷贝漫画轻小说最新章节粒度为卷（latestUuid=卷 id，readUuid=卷 id:条目序号），读到该卷任意章节即视为已读
+        latestUuid.isNotEmpty() && readUuid.isNotEmpty() ->
+            latestUuid == readUuid || readUuid.startsWith("$latestUuid:")
         latestName.isNotEmpty() && readName.isNotEmpty() -> latestName == readName
         else -> false
     }

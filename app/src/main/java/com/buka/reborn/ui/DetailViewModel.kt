@@ -59,6 +59,11 @@ data class DetailUiState(
     val readChapterUuid: String = "",
     /** 上次读到的章节名 */
     val readChapterName: String = "",
+    /** 拷贝漫画轻小说：按卷懒加载的章节（key=卷 id）；哔哩轻小说使用 chapters */
+    val volumeChapters: Map<String, List<ChapterItem>> = emptyMap(),
+    val volumeLoading: Set<String> = emptySet(),
+    /** 是否按卷懒加载章节（拷贝漫画轻小说） */
+    val lazyNovelVolumes: Boolean = false,
 )
 
 @HiltViewModel
@@ -99,7 +104,15 @@ class DetailViewModel @Inject constructor(
             loadGroup(kind, path, groupPath)
             return@launch
         }
-        _ui.update { it.copy(loading = true, error = null) }
+        _ui.update {
+            it.copy(
+                loading = true,
+                error = null,
+                volumeChapters = emptyMap(),
+                volumeLoading = emptySet(),
+                lazyNovelVolumes = false,
+            )
+        }
         val result = runCatching {
             withContext(Dispatchers.IO) {
                 val detail = repo.detail(kind, path)
@@ -113,6 +126,7 @@ class DetailViewModel @Inject constructor(
             val firstGroup = detail.groups.firstOrNull()?.pathWord ?: "default"
             val total = detail.groups.firstOrNull { it.pathWord == firstGroup }?.count ?: 0
             val end = isEndReached(kind, detail.chapters.size, total, loadedPageSize = detail.chapters.size)
+            val lazyVolumes = kind == ContentKind.NOVEL && repo.isCopyNovel(path)
             _ui.update {
                 it.copy(
                     detail = detail,
@@ -122,8 +136,11 @@ class DetailViewModel @Inject constructor(
                     groupPath = firstGroup,
                     collected = collected,
                     loading = false,
+                    lazyNovelVolumes = lazyVolumes,
                 )
             }
+            // 拷贝漫画轻小说章节按卷懒加载：默认先拉第一卷
+            if (lazyVolumes && firstGroup.isNotBlank()) loadNovelVolume(firstGroup)
             // 详情接口没带相关推荐时，异步补一份同类型热门推荐（不阻塞首屏）
             if (detail.suggestions.isEmpty()) {
                 val related = runCatching {
@@ -143,6 +160,23 @@ class DetailViewModel @Inject constructor(
             _ui.update { it.copy(loading = false, error = e.message ?: "加载失败") }
         }
         refreshProgress()
+    }
+
+    /** 拷贝漫画轻小说：按需加载某卷章节（已加载或加载中则跳过） */
+    fun loadNovelVolume(volumeId: String) = viewModelScope.launch {
+        val s = _ui.value
+        if (s.kind != ContentKind.NOVEL || volumeId.isBlank()) return@launch
+        if (s.volumeChapters.containsKey(volumeId) || volumeId in s.volumeLoading) return@launch
+        _ui.update { it.copy(volumeLoading = it.volumeLoading + volumeId) }
+        val list = runCatching {
+            withContext(Dispatchers.IO) { repo.chapters(ContentKind.NOVEL, s.pathWord, volumeId, 0) }
+        }.getOrDefault(emptyList())
+        _ui.update {
+            it.copy(
+                volumeChapters = it.volumeChapters + (volumeId to list),
+                volumeLoading = it.volumeLoading - volumeId,
+            )
+        }
     }
 
     /** 切换章节分组：替换章节列表，不再把新组章节追加到旧列表后面 */
@@ -250,9 +284,12 @@ class DetailViewModel @Inject constructor(
     fun loadComments(offset: Int = 0) = viewModelScope.launch {
         val state = _ui.value
         val item = state.detail?.item
-        // 漫画 uuid=作品 id；轻小说 uuid=aid，章评需要带 cid 的最新章节地址
+        // 漫画 uuid=作品 id；哔哩轻小说用最新章节地址（含 cid），拷贝漫画轻小说用作品 uuid
         val ref = when {
-            state.kind == ContentKind.NOVEL -> item?.lastChapterUuid.orEmpty()
+            state.kind == ContentKind.NOVEL -> {
+                val last = item?.lastChapterUuid.orEmpty()
+                if (last.contains("/novel/")) last else item?.uuid.orEmpty()
+            }
             else -> item?.uuid.orEmpty()
         }
         if (ref.isBlank()) return@launch
@@ -265,7 +302,7 @@ class DetailViewModel @Inject constructor(
         }
         val rows = runCatching { withContext(Dispatchers.IO) { repo.comments(state.kind, ref, offset) } }
             .getOrDefault(emptyList())
-        val pageSize = if (state.kind == ContentKind.NOVEL) 5 else 20
+        val pageSize = if (state.kind == ContentKind.NOVEL && ref.contains("/novel/")) 5 else 20
         _ui.update {
             it.copy(
                 comments = if (offset == 0) rows else (it.comments + rows).distinctBy { c -> c.stableId },

@@ -98,7 +98,8 @@ ClientHello 与 Android 系统 TLS 差异很大。为了和原版一致，本项
 | 漫画列表 / 分类 | `GET /api/v3/comics?theme=&ordering=&limit=&offset=` |
 | 题材计数 | `GET /api/v3/theme/comic/count` |
 | 更新 / 排行 / 推荐 | `GET /api/v3/update/newest`、`/api/v3/ranks`、`/api/v3/recs` |
-| 轻小说 | 哔哩轻小说站点 HTML 解析（列表 / 搜索 / 详情 / 目录 / 正文），见 `data/remote/bili/` |
+| 轻小说（哔哩源） | 站点 HTML 解析（列表 / 搜索（含图片验证码）/ 详情 / 目录 / 正文），见 `data/remote/bili/` |
+| 轻小说（拷贝源） | `GET /api/v3/search/books`、`/api/v3/book/{path_word}`、`/api/v3/book/{path_word}/volumes`、`/api/v3/book/{path_word}/volume/{volume_id}`（`txt_addr` 卷 TXT 按 `start_lines/end_lines` 切章）、`/api/v3/bookcomments?book_id=` |
 
 > 注意：搜索接口与 `/api/v3/comics` 列表项目前都不返回连载状态 / 题材（实测），
 > 状态与题材筛选在客户端按需通过详情补齐并缓存；`finished` 参数不会被服务端识别。

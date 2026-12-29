@@ -69,13 +69,14 @@ class ReaderViewModel @Inject constructor(
         loadChapterList()
     }
 
-    /** 加载整部作品的章节目录（目录抽屉用，失败静默，不影响正文阅读） */
-    fun loadChapterList() = viewModelScope.launch {
+    /** 加载章节目录（目录抽屉用，失败静默，不影响正文阅读）；拷贝漫画轻小说按当前卷加载 */
+    fun loadChapterList(force: Boolean = false) = viewModelScope.launch {
         val state = _ui.value
         if (state.pathWord.isBlank() || state.chaptersLoading) return@launch
+        if (!force && state.chapters.isNotEmpty()) return@launch
         _ui.update { it.copy(chaptersLoading = true) }
         val list = runCatching {
-            withContext(Dispatchers.IO) { repo.allChapters(state.kind, state.pathWord) }
+            withContext(Dispatchers.IO) { repo.novelCatalog(state.kind, state.pathWord, state.chapterUuid) }
         }.getOrDefault(emptyList())
         _ui.update { it.copy(chapters = list, chaptersLoading = false) }
     }
@@ -121,6 +122,11 @@ class ReaderViewModel @Inject constructor(
             }
         }.onFailure { e -> _ui.update { it.copy(error = e.message ?: "加载章节失败") } }
         _ui.update { it.copy(loading = false) }
+        // 拷贝漫画轻小说跨卷切换时，目录跟随当前卷刷新
+        val cur = _ui.value
+        if (cur.kind == ContentKind.NOVEL && cur.chapters.none { it.uuid == uuid }) {
+            loadChapterList(force = true)
+        }
     }
 
     /** 记录阅读进度（页码 / 段落序号），400ms 防抖，不刷新历史排序时间 */

@@ -347,7 +347,7 @@ class MainViewModel @Inject constructor(
             out += page.items
             offset += page.rawCount
             pages++
-            val pageSize = if (kind == ContentKind.NOVEL) 30 else SEARCH_PAGE_SIZE
+            val pageSize = if (kind == ContentKind.NOVEL) NOVEL_PAGE_SIZE else SEARCH_PAGE_SIZE
             if (page.rawCount < pageSize) {
                 end = true
                 break
@@ -407,9 +407,12 @@ class MainViewModel @Inject constructor(
                 }
             }.onFailure { e ->
                 if (e is BiliSearchCaptchaRequired) {
-                    _ui.update {
-                        it.copy(
+                    _ui.update { st ->
+                        st.copy(
                             tabLoading = false,
+                            searchResults = if (e.partialItems.isNotEmpty()) reSort(e.partialItems, st) else st.searchResults,
+                            // 验证弹窗期间不继续触发加载更多，避免关闭弹窗后再次命中验证
+                            searchEndReached = true,
                             searchCaptcha = SearchCaptchaState(e.challenge, e.image),
                         )
                     }
@@ -437,17 +440,10 @@ class MainViewModel @Inject constructor(
             withContext(Dispatchers.IO) { repo.verifyNovelSearchCaptcha(s.query, captcha.challenge, input) }
         }
         if (seq != searchSeq) return@launch
-        result.onSuccess { page ->
-            _ui.update { st ->
-                st.copy(
-                    searchCaptcha = null,
-                    searchResults = reSort(page.items, st),
-                    searchRawOffset = page.rawCount,
-                    searchEndReached = page.rawCount < NOVEL_PAGE_SIZE,
-                    tabLoading = false,
-                    error = null,
-                )
-            }
+        result.onSuccess {
+            // 验证通过后重新执行双源合并搜索（此时哔哩轻小说已写入免验证 Cookie）
+            _ui.update { it.copy(searchCaptcha = null) }
+            search(ContentKind.NOVEL, s.query)
         }.onFailure { e ->
             if (e is BiliSearchCaptchaRequired) {
                 _ui.update {
@@ -527,6 +523,7 @@ class MainViewModel @Inject constructor(
                 _ui.update {
                     it.copy(
                         searchLoadingMore = false,
+                        searchEndReached = true,
                         searchCaptcha = SearchCaptchaState(e.challenge, e.image),
                     )
                 }

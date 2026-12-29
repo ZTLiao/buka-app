@@ -658,7 +658,7 @@ private fun NovelReaderContent(
                 modifier = Modifier.padding(bottom = s.paragraphSpacing.dp),
             )
         }
-        if (novel != null && paragraphs.isEmpty()) {
+        if (novel != null && paragraphs.isEmpty() && novel.imageUrls.isEmpty()) {
             item {
                 Text(
                     "本卷暂无正文内容",
