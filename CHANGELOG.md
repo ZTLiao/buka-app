@@ -3,6 +3,16 @@
 本项目的所有重要变更都会记录在此。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.2.2] - 2026-12-30
+
+本次修复哔哩轻小说来源每话正文缺失的问题（逆向 `0k7t7iag.js` 阅读规则与站点会话 Cookie）。
+
+### 修复
+
+- **正文截断**：逆向站点 `darkmode.js` 的会话 Cookie 机制，请求补齐 `night` Cookie；命中「內容加載失敗」截断响应时轮换 Cookie 并按浏览器刷新语义重试，恢复每话完整正文
+- **正文容器解析**：`#acontent` 改为按 div 深度配对提取，修复广告 `<div class="csgo">` / `<div class="co">` 导致非贪婪正则在第一个 `</div>` 处截断、整章正文丢失的问题
+- **阅读混淆脚本**：完整去混淆 `0k7t7iag.js` 的 `JIEQI_READER_RULES`（RC4 + Base64 字符串表、算术折叠），在客户端复现以 `chapterid` 为种子的前 20 段固定 + 尾部 Fisher-Yates 逆置换，并剔除脚本插入的 20 个隐藏克隆干扰段落，正文顺序与浏览器逐段一致
+
 ## [1.2.1] - 2026-12-30
 
 本次为轻小说阅读问题修复版本。

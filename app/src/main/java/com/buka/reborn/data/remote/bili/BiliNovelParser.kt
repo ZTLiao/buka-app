@@ -240,9 +240,17 @@ object BiliNovelParser {
 
     // ---------- 章节页 ----------
 
-    private val ACONTENT = Pattern.compile(
-        "<div[^>]*id=\"acontent\"[^>]*>(.*?)</div>",
-        Pattern.DOTALL,
+    private val ACONTENT_OPEN = Pattern.compile(
+        "<div[^>]*id=\"acontent\"[^>]*>",
+        Pattern.CASE_INSENSITIVE,
+    )
+    private val DIV_TAG = Pattern.compile(
+        "<(/?)div\\b[^>]*>",
+        Pattern.CASE_INSENSITIVE,
+    )
+    private val PARAGRAPH_TAG = Pattern.compile(
+        "<p\\b([^>]*)>(.*?)</p>",
+        Pattern.DOTALL or Pattern.CASE_INSENSITIVE,
     )
     private val CONTENT_IMG = Pattern.compile(
         "<img[^>]+class=\"[^\"]*imagecontent[^\"]*\"[^>]*src=\"([^\"]+)\"",
@@ -254,6 +262,25 @@ object BiliNovelParser {
         "<h1[^>]*id=\"atitle\"[^>]*>(.*?)</h1>",
         Pattern.DOTALL,
     )
+
+    /**
+     * 提取 #acontent 的完整内容。站点会在正文前后插入 <div class="csgo"> / <div class="co">
+     * 广告块，非贪婪匹配到第一个 </div> 会把整章正文吞掉，必须按 div 深度配对。
+     */
+    private fun extractAContent(html: String): String {
+        val open = ACONTENT_OPEN.matcher(html)
+        if (!open.find()) return ""
+        val bodyStart = open.end()
+        var depth = 1
+        var pos = bodyStart
+        val tag = DIV_TAG.matcher(html)
+        while (tag.find(pos)) {
+            depth += if (tag.group(1).isNullOrEmpty()) 1 else -1
+            pos = tag.end()
+            if (depth <= 0) return html.substring(bodyStart, tag.start())
+        }
+        return html.substring(bodyStart)
+    }
 
     fun parseChapter(html: String): BiliChapterPage {
         // ReadParams
@@ -274,15 +301,16 @@ object BiliNovelParser {
         var paragraphs = emptyList<String>()
         val images = mutableListOf<String>()
         var contentTruncated = false
-        val am = ACONTENT.matcher(html)
-        if (am.find()) {
-            val content = am.group(1).orEmpty()
+        val content = extractAContent(html)
+        if (content.isNotEmpty()) {
             contentTruncated = content.contains("內容加載失敗") || content.contains("内容加载失败")
             // 先取图床
             val im = CONTENT_IMG.matcher(content)
             while (im.find()) images.add(absUrl(im.group(1) ?: ""))
             // 同一页也可能同时含插图和正文，不能因为有图片而丢弃文本
-            paragraphs = extractParagraphs(content)
+            val rulesApplied = html.contains("JIEQI_READER_RULES_BEGIN") ||
+                html.contains("0k7t7iag.js") || content.contains("data-k")
+            paragraphs = extractParagraphs(content, if (rulesApplied) chapterId else "")
         }
 
         if (chapterName.isBlank()) {
@@ -311,14 +339,37 @@ object BiliNovelParser {
         )
     }
 
-    private fun extractParagraphs(content: String): List<String> {
-        val out = mutableListOf<String>()
-        val pm = Pattern.compile("<p[^>]*>(.*?)</p>", Pattern.DOTALL).matcher(content)
+    /**
+     * 按阅读脚本 DOM 规则提取正文段落：
+     *  - 剔除脚本插入的隐藏克隆干扰段落（data-k<hash(seed, i + n)>）；
+     *  - 空 <p> 在脚本中保留原位、不参与洗牌，因此按非空槽位逆置换后回填；
+     *  - chapterId 非空且 DOM 未执行过脚本时，还原 0k7t7iag.js 的段落置换。
+     */
+    private fun extractParagraphs(content: String, chapterId: String): List<String> {
+        val pm = PARAGRAPH_TAG.matcher(content)
+        val raw = mutableListOf<Pair<String, String?>>()
         while (pm.find()) {
-            val t = stripTags(pm.group(1) ?: "")
-            if (t.isNotBlank()) out.add(t)
+            val attrs = pm.group(1).orEmpty()
+            val text = stripTags(pm.group(2).orEmpty()).ifBlank { null }
+            raw.add(attrs to text)
         }
-        return out
+        if (raw.isEmpty()) return emptyList()
+
+        val alreadyRestored = raw.any { it.first.contains("data-k") }
+        val hiddenKeys = if (chapterId.isNotBlank() && alreadyRestored) {
+            BiliChapterOrder.hiddenCloneKeys(chapterId, raw.size)
+        } else {
+            emptySet()
+        }
+        val slots = raw.map { (attrs, text) ->
+            val hidden = hiddenKeys.any { key -> attrs.contains("data-$key") }
+            if (hidden) null else text
+        }
+        if (chapterId.isBlank() || alreadyRestored) return slots.filterNotNull()
+
+        val restored = BiliChapterOrder.restore(slots.filterNotNull(), chapterId)
+        var index = 0
+        return slots.mapNotNull { slot -> if (slot == null) null else restored[index++] }
     }
 
     private fun rp(body: String, key: String): String {

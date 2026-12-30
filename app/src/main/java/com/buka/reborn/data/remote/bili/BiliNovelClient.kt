@@ -65,16 +65,29 @@ class BiliNovelClient @Inject constructor() {
             .get()
             .build()
 
-    /** 拉取 HTML 文本（已按 UTF-8 解码） */
+    /**
+     * 拉取 HTML 文本（已按 UTF-8 解码）。
+     * 站点偶发把章节正文截断到约 500 字并追加「內容加載失敗！請刷新或更換瀏覽器」，
+     * 这里轮换 night Cookie 后按浏览器「刷新」语义重试，尽量拿到完整正文。
+     */
     suspend fun fetchHtml(path: String, referer: String? = null): String {
-        acquire()
-        val url = BASE + path
-        client.newCall(buildRequest(url, referer)).execute().use { resp ->
-            if (!resp.isSuccessful) throw BiliException(resp.code, "HTTP ${resp.code}")
-            val body = resp.body?.bytes() ?: throw BiliException(-1, "empty body")
-            return String(body, Charsets.UTF_8)
+        var last = ""
+        repeat(MAX_TRUNCATED_RETRIES) { attempt ->
+            acquire()
+            val url = BASE + path
+            client.newCall(buildRequest(url, referer)).execute().use { resp ->
+                if (!resp.isSuccessful) throw BiliException(resp.code, "HTTP ${resp.code}")
+                val body = resp.body?.bytes() ?: throw BiliException(-1, "empty body")
+                last = String(body, Charsets.UTF_8)
+            }
+            if (!isTruncated(last)) return last
+            if (attempt < MAX_TRUNCATED_RETRIES - 1) cookieJar.rotateNightCookie()
         }
+        return last
     }
+
+    private fun isTruncated(html: String): Boolean =
+        html.contains("內容加載失敗") || html.contains("内容加载失败")
 
     /** 拉取任意字节（封面 / 正文图床），供 Coil 之外直接读写 */
     suspend fun fetchBytes(url: String, referer: String? = null): ByteArray {
@@ -191,6 +204,7 @@ class BiliNovelClient @Inject constructor() {
         const val BASE = "https://www.bilinovel.net"
         const val USER_AGENT = "Chrome (Android)"
         private const val MIN_INTERVAL_MS = 1000L
+        private const val MAX_TRUNCATED_RETRIES = 3
     }
 }
 
