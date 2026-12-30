@@ -273,21 +273,31 @@ object BiliNovelParser {
         // 正文
         var paragraphs = emptyList<String>()
         val images = mutableListOf<String>()
+        var contentTruncated = false
         val am = ACONTENT.matcher(html)
         if (am.find()) {
             val content = am.group(1).orEmpty()
+            contentTruncated = content.contains("內容加載失敗") || content.contains("内容加载失败")
             // 先取图床
             val im = CONTENT_IMG.matcher(content)
             while (im.find()) images.add(absUrl(im.group(1) ?: ""))
-            // 再取 <p> 文本
-            if (images.isEmpty()) {
-                paragraphs = extractParagraphs(content)
-            }
+            // 同一页也可能同时含插图和正文，不能因为有图片而丢弃文本
+            paragraphs = extractParagraphs(content)
         }
 
         if (chapterName.isBlank()) {
             val tm = ATITLE.matcher(html)
             if (tm.find()) chapterName = stripTags(tm.group(1) ?: "")
+        }
+        // 站点长章节按页拆分：同章节下一页形如 /novel/{aid}/{cid}_2.html；
+        // 末页的 url_next 指向下一章（无 _{page} 后缀），据此判断是否还有下一页
+        val nextPageUrl = if (
+            chapterId.isNotBlank() &&
+            Regex("^/novel/\\d+/${Regex.escape(chapterId)}_\\d+\\.html$").matches(nextUrl)
+        ) {
+            nextUrl
+        } else {
+            ""
         }
         return BiliChapterPage(
             chapterId = chapterId,
@@ -296,6 +306,8 @@ object BiliNovelParser {
             imageUrls = images,
             prevUrl = prevUrl,
             nextUrl = nextUrl,
+            nextPageUrl = nextPageUrl,
+            contentTruncated = contentTruncated,
         )
     }
 

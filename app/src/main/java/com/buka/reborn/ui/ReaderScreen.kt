@@ -82,7 +82,8 @@ fun ReaderRoute(
     val endCardCount = if (hasComic) 1 else 0
     val pager = rememberPagerState(initialPage = 0, pageCount = { (images.size + endCardCount).coerceAtLeast(1) })
     val vertScroll = rememberScrollState()
-    val novelList = rememberLazyListState()
+    // 换章使用独立的列表状态，避免旧卷的底部偏移套用到新卷
+    val novelList = key(ui.chapterUuid) { rememberLazyListState() }
     val paragraphs = ui.novel?.paragraphs.orEmpty()
 
     // 当前页码（漫画横向 = pager；漫画卷纸 = 滚动位置估算；轻小说 = 首段位置）
@@ -92,7 +93,7 @@ fun ReaderRoute(
             else (vertScroll.value * images.size / vertScroll.maxValue).coerceIn(0, images.size - 1)
         }
     }
-    val novelPage by remember(paragraphs) {
+    val novelPage by remember(paragraphs, novelList) {
         derivedStateOf { (novelList.firstVisibleItemIndex - 1).coerceIn(0, (paragraphs.size - 1).coerceAtLeast(0)) }
     }
     val pageCount = if (isNovel) paragraphs.size else images.size
@@ -102,16 +103,26 @@ fun ReaderRoute(
         else -> pager.currentPage.coerceIn(0, (images.size - 1).coerceAtLeast(0))
     }
 
-    // 恢复上次阅读位置（换章后重置）
+    // 恢复上次阅读位置（换章后重置）：轻小说换章先回到顶部，正文就绪后再按进度定位
     var restoredFor by remember { mutableStateOf("") }
-    LaunchedEffect(ui.chapterUuid, ui.restorePage, images, paragraphs) {
+    LaunchedEffect(ui.chapterUuid, ui.loading, ui.restorePage, images, paragraphs, ui.novel?.nextPageUrl) {
+        if (ui.loading) {
+            restoredFor = ""
+            return@LaunchedEffect
+        }
         if (restoredFor == ui.chapterUuid) return@LaunchedEffect
         val restore = ui.restorePage
         if (isNovel) {
-            if (paragraphs.isNotEmpty()) {
-                restoredFor = ui.chapterUuid
-                if (restore > 0) novelList.scrollToItem((restore + 1).coerceAtMost(paragraphs.size))
+            if (paragraphs.isEmpty()) {
+                runCatching { novelList.scrollToItem(0) }
+                return@LaunchedEffect
             }
+            // 长章节还有后续页未加载、且上次读到的位置超出已加载范围时，等全部加载完再恢复
+            val allLoaded = ui.novel?.nextPageUrl == null
+            if (restore > 0 && restore >= paragraphs.size && !allLoaded) return@LaunchedEffect
+            restoredFor = ui.chapterUuid
+            val target = if (restore > 0) (restore + 1).coerceAtMost(paragraphs.size) else 0
+            runCatching { novelList.scrollToItem(target) }
         } else if (images.isNotEmpty()) {
             restoredFor = ui.chapterUuid
             val target = restore.coerceIn(0, images.lastIndex)
@@ -130,8 +141,8 @@ fun ReaderRoute(
     LaunchedEffect(menuVisible) { if (!menuVisible) settingVisible = false }
 
     // 阅读进度保存（VM 内做了 400ms 防抖）
-    LaunchedEffect(pageIndex, pageCount, ui.chapterUuid) {
-        if (pageCount > 0 && !ui.loading) vm.saveProgress(pageIndex)
+    LaunchedEffect(pageIndex, pageCount, ui.chapterUuid, ui.loading, restoredFor) {
+        if (pageCount > 0 && !ui.loading && (!isNovel || restoredFor == ui.chapterUuid)) vm.saveProgress(pageIndex)
     }
 
     // 漫画横向翻页时预加载相邻页，翻页更顺
@@ -148,7 +159,7 @@ fun ReaderRoute(
 
     fun nextPage() {
         if (isNovel) {
-            scope.launch { runCatching { novelList.animateScrollToItem((novelList.firstVisibleItemIndex + 12).coerceAtMost(paragraphs.size)) } }
+            scope.launch { runCatching { novelList.animateScrollBy(novelList.layoutInfo.viewportSize.height * 0.85f) } }
             return
         }
         if (ui.settings.readMode == ReadMode.VERT) {
@@ -165,7 +176,7 @@ fun ReaderRoute(
 
     fun prevPage() {
         if (isNovel) {
-            scope.launch { runCatching { novelList.animateScrollToItem((novelList.firstVisibleItemIndex - 12).coerceAtLeast(0)) } }
+            scope.launch { runCatching { novelList.animateScrollBy(-novelList.layoutInfo.viewportSize.height * 0.85f) } }
             return
         }
         if (ui.settings.readMode == ReadMode.VERT) {
@@ -201,11 +212,11 @@ fun ReaderRoute(
     val prevChapterId: String? = (if (isNovel) ui.novel?.prevVolumeId else ui.manga?.prevUuid)
         ?.takeIf { it.isNotBlank() }
         ?: if (curIdx > 0) chapterIds[curIdx - 1] else null
-    val nextChapterId: String? = (if (isNovel) ui.novel?.nextVolumeId else ui.manga?.nextUuid)
+    val nextChapterId: String? = (if (isNovel && ui.novel?.nextPageUrl != null) null else if (isNovel) ui.novel?.nextVolumeId else ui.manga?.nextUuid)
         ?.takeIf { it.isNotBlank() }
-        ?: if (curIdx >= 0 && curIdx < chapterIds.lastIndex) chapterIds[curIdx + 1] else null
-    val onPrevChapter: () -> Unit = { prevChapterId?.let { vm.load(it) }; Unit }
-    val onNextChapter: () -> Unit = { nextChapterId?.let { vm.load(it) }; Unit }
+        ?: if ((!isNovel || ui.novel?.nextPageUrl == null) && curIdx >= 0 && curIdx < chapterIds.lastIndex) chapterIds[curIdx + 1] else null
+    val onPrevChapter: () -> Unit = { prevChapterId?.let { vm.load(it, restoreProgress = false) }; Unit }
+    val onNextChapter: () -> Unit = { nextChapterId?.let { vm.load(it, restoreProgress = false) }; Unit }
 
     Box(
         Modifier
@@ -219,7 +230,7 @@ fun ReaderRoute(
                 Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(ui.error.orEmpty(), color = BukaColors.White, fontSize = BukaTextSizes.Info)
+                Text(ui.error.orEmpty(), color = if (isNovel) novelTheme(ui.settings.novelTheme).text else BukaColors.White, fontSize = BukaTextSizes.Info)
                 Spacer(Modifier.height(12.dp))
                 Text(
                     "重试",
@@ -305,6 +316,10 @@ fun ReaderRoute(
                 onTapAt = { x, width -> onPagerTap.value(x, width) },
                 onPrevVolume = onPrevChapter,
                 onNextVolume = onNextChapter,
+                onRetryPage = vm::retryPages,
+                onReloadChapter = { vm.load(ui.chapterUuid) },
+                prevEnabled = prevChapterId != null,
+                nextEnabled = nextChapterId != null,
                 onBack = onBack,
             )
         }
@@ -313,7 +328,7 @@ fun ReaderRoute(
         if (!menuVisible && !ui.loading && pageCount > 0 && ui.settings.showInfoBar) {
             val novelFg = if (isNovel) novelTheme(ui.settings.novelTheme).text else Color.White
             Text(
-                "${pageIndex + 1} / $pageCount",
+                    if (isNovel && ui.novel?.nextPageUrl != null) "已载入 $pageCount 段" else "${pageIndex + 1} / $pageCount",
                 color = novelFg.copy(alpha = 0.85f),
                 fontSize = 11.sp,
                 modifier = Modifier
@@ -384,6 +399,8 @@ fun ReaderRoute(
                 },
                 onPrev = onPrevChapter,
                 onNext = onNextChapter,
+                prevEnabled = prevChapterId != null,
+                nextEnabled = nextChapterId != null,
                 onUpdate = vm::updateSettings,
                 settingVisible = settingVisible,
                 onOpenChapters = {
@@ -402,7 +419,7 @@ fun ReaderRoute(
                 onSelect = { uuid ->
                     chapterListVisible = false
                     menuVisible = false
-                    if (uuid != ui.chapterUuid) vm.load(uuid)
+                    if (uuid != ui.chapterUuid) vm.load(uuid, restoreProgress = false)
                 },
                 onClose = { chapterListVisible = false },
             )
@@ -596,6 +613,10 @@ private fun NovelReaderContent(
     onTapAt: (Float, Float) -> Unit,
     onPrevVolume: () -> Unit,
     onNextVolume: () -> Unit,
+    onRetryPage: () -> Unit,
+    onReloadChapter: () -> Unit,
+    prevEnabled: Boolean,
+    nextEnabled: Boolean,
     onBack: () -> Unit,
 ) {
     val novel = ui.novel
@@ -648,7 +669,7 @@ private fun NovelReaderContent(
                 Spacer(Modifier.height(18.dp))
             }
         }
-        itemsIndexed(paragraphs) { _, para ->
+        itemsIndexed(paragraphs) { index, para ->
             val text = if (para.startsWith("　") || para.startsWith("\u3000")) para else "\u3000\u3000$para"
             Text(
                 text,
@@ -657,8 +678,22 @@ private fun NovelReaderContent(
                 lineHeight = s.lineHeight.sp,
                 modifier = Modifier.padding(bottom = s.paragraphSpacing.dp),
             )
+            if (index in novel?.truncatedAfter.orEmpty()) {
+                Text(
+                    if (novel?.nextPageUrl != null || index < paragraphs.lastIndex) {
+                        "书源此处截断了正文，以下内容可能不连续"
+                    } else {
+                        "书源此处截断了正文，可尝试重新获取本卷"
+                    },
+                    color = theme.sub,
+                    fontSize = 12.sp,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
-        if (novel != null && paragraphs.isEmpty() && novel.imageUrls.isEmpty()) {
+        val loadingMore = novel?.nextPageUrl != null
+        if (novel != null && !loadingMore && paragraphs.isEmpty() && novel.imageUrls.isEmpty()) {
             item {
                 Text(
                     "本卷暂无正文内容",
@@ -685,20 +720,47 @@ private fun NovelReaderContent(
                 }
                 Spacer(Modifier.height(18.dp))
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("— 本卷已完 —", color = theme.sub, fontSize = 12.sp)
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        EndCardButton("上一卷", enabled = !novel.prevVolumeId.isNullOrBlank(), fg = theme.text, onClick = onPrevVolume)
-                        EndCardButton(
-                            "下一卷",
-                            enabled = !novel.nextVolumeId.isNullOrBlank(),
-                            fg = theme.text,
-                            primary = true,
-                            onClick = onNextVolume,
-                        )
+                    if (ui.pageError != null) {
+                        Text(ui.pageError, color = theme.sub, fontSize = 13.sp)
+                        Spacer(Modifier.height(12.dp))
+                        EndCardButton("重试加载", enabled = true, fg = theme.text, primary = true, onClick = onRetryPage)
+                    } else if (loadingMore) {
+                        // 长章节后续页加载中：先显示进度提示，加载完成后再展示本卷结束卡片
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            BukaLoadingAnimation(Modifier.size(22.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("正在加载下一页…", color = theme.sub, fontSize = 12.sp)
+                        }
+                    } else {
+                        if (novel.contentTruncated) {
+                            Text(
+                                "书源返回的正文有截断，部分内容可能缺失",
+                                color = theme.sub,
+                                fontSize = 12.sp,
+                                textAlign = TextAlign.Center,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            EndCardButton("重新获取本卷", enabled = true, fg = theme.text, onClick = onReloadChapter)
+                            Spacer(Modifier.height(12.dp))
+                        }
+                        Text(if (novel.contentTruncated) "— 已到书源末尾 —" else "— 本卷已完 —", color = theme.sub, fontSize = 12.sp)
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            EndCardButton("上一卷", enabled = prevEnabled, fg = theme.text, onClick = onPrevVolume)
+                            EndCardButton(
+                                "下一卷",
+                                enabled = nextEnabled,
+                                fg = theme.text,
+                                primary = true,
+                                onClick = onNextVolume,
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        EndCardButton("返回", enabled = true, fg = theme.text, onClick = onBack)
                     }
-                    Spacer(Modifier.height(12.dp))
-                    EndCardButton("返回", enabled = true, fg = theme.text, onClick = onBack)
                 }
                 Spacer(Modifier.height(16.dp))
             }
@@ -718,6 +780,8 @@ private fun ReaderMenu(
     onJumpPage: (Int) -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
+    prevEnabled: Boolean,
+    nextEnabled: Boolean,
     onUpdate: ((ReaderSettings) -> ReaderSettings) -> Unit,
     settingVisible: Boolean,
     onOpenChapters: () -> Unit,
@@ -835,25 +899,25 @@ private fun ReaderMenu(
                 ) {
                     Text(
                         "上一${if (isNovel) "卷" else "话"}",
-                        color = Color.White,
+                        color = Color.White.copy(alpha = if (prevEnabled) 1f else 0.35f),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0x26FFFFFF))
-                            .clickable(onClick = onPrev)
+                            .background(Color(if (prevEnabled) 0x26FFFFFF else 0x12FFFFFF))
+                            .clickable(enabled = prevEnabled, onClick = onPrev)
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         "下一${if (isNovel) "卷" else "话"}",
-                        color = Color.White,
+                        color = Color.White.copy(alpha = if (nextEnabled) 1f else 0.35f),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0x26FFFFFF))
-                            .clickable(onClick = onNext)
+                            .background(Color(if (nextEnabled) 0x26FFFFFF else 0x12FFFFFF))
+                            .clickable(enabled = nextEnabled, onClick = onNext)
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                     )
                     Spacer(Modifier.weight(1f))

@@ -580,19 +580,39 @@ class BukaRepository @Inject constructor(
      *  - volumeId 是章节相对地址（/novel/{aid}/{cid}.html），直接抓章节页
      *  - 正文可能是 <p> 文本，也可能是 telegra.ph 图床图片（插画页），二者都映射进 NovelTextPage
      *  - 上/下章由章节页内联 ReadParams 的 url_previous / url_next 提供
+     *  - 站点长章节会拆成多页（cid_2.html、cid_3.html…），首页返回 nextPageUrl，
+     *    后续页由 [novelNextPage] 逐页拉取并由阅读器增量追加
      */
     suspend fun novelVolume(pathWord: String, volumeId: String): NovelTextPage {
         if (isCopyNovel(pathWord)) return copyNovelChapter(pathWord, volumeId)
         val aid = biliAid(pathWord)
         val url = if (volumeId.startsWith("/")) volumeId else "/novel/$aid/$volumeId.html"
+        return fetchBiliNovelPage(aid, url, first = true)
+    }
+
+    /** 哔哩轻小说章节后续页（cid_2.html 等），返回该页正文与下一页地址 */
+    suspend fun novelNextPage(pathWord: String, pageUrl: String): NovelTextPage {
+        val aid = biliAid(pathWord)
+        return fetchBiliNovelPage(aid, pageUrl, first = false)
+    }
+
+    private suspend fun fetchBiliNovelPage(aid: String, url: String, first: Boolean): NovelTextPage {
         val html = bili.fetchHtml(url, referer = biliUrl("/novel/$aid/catalog"))
         val page = BiliNovelParser.parseChapter(html)
+        if (page.chapterId.isBlank() || (page.paragraphs.isEmpty() && page.imageUrls.isEmpty())) {
+            throw IllegalStateException("书源没有返回有效正文，请重试")
+        }
+        val nextPage = page.nextPageUrl.ifBlank { null }
         return NovelTextPage(
             title = page.title,
             paragraphs = page.paragraphs,
             imageUrls = page.imageUrls,
-            prevVolumeId = page.prevUrl.ifBlank { null },
-            nextVolumeId = page.nextUrl.ifBlank { null },
+            prevVolumeId = if (first) page.prevUrl.ifBlank { null } else null,
+            // 还有下一页时下一章地址尚未可知，等末页解析出 url_next 再回填
+            nextVolumeId = if (nextPage != null) null else page.nextUrl.ifBlank { null },
+            nextPageUrl = nextPage,
+            contentTruncated = page.contentTruncated,
+            truncatedAfter = if (page.contentTruncated && page.paragraphs.isNotEmpty()) setOf(page.paragraphs.size - 1) else emptySet(),
         )
     }
 

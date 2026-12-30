@@ -13,8 +13,11 @@ import com.buka.reborn.domain.model.NovelTextPage
 import com.buka.reborn.domain.model.ShelfItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
@@ -38,6 +41,8 @@ data class ReaderUiState(
     /** 全部章节（供阅读器目录抽屉跳转） */
     val chapters: List<ChapterItem> = emptyList(),
     val chaptersLoading: Boolean = false,
+    /** 后续页请求失败；保留 nextPageUrl，读者可以从断点继续加载 */
+    val pageError: String? = null,
 )
 
 @HiltViewModel
@@ -58,6 +63,8 @@ class ReaderViewModel @Inject constructor(
     val ui = _ui.asStateFlow()
 
     private var saveJob: Job? = null
+    private var chapterJob: Job? = null
+    private var pageJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -81,51 +88,110 @@ class ReaderViewModel @Inject constructor(
         _ui.update { it.copy(chapters = list, chaptersLoading = false) }
     }
 
-    fun load(uuid: String) = viewModelScope.launch {
-        if (uuid.isBlank()) {
-            _ui.update { it.copy(loading = false, error = "章节不存在") }
-            return@launch
-        }
-        val state = _ui.value
-        _ui.update { it.copy(chapterUuid = uuid, loading = true, error = null, manga = null, novel = null, restorePage = 0) }
-        runCatching {
-            withContext(Dispatchers.IO) {
-                val progress = runCatching { repo.readingProgress(state.kind, state.pathWord) }.getOrNull()
-                val sameChapter = progress?.chapterUuid == uuid
-                if (state.kind == ContentKind.COMIC) {
-                    // 已下载完成的章节优先走本地图片，无网络也能离线阅读
-                    val local = runCatching { repo.localChapter(state.pathWord, uuid) }.getOrNull()
-                    val page = if (local != null) {
-                        MangaReaderPage(images = local.images, chapterTitle = local.chapterName)
-                    } else {
-                        repo.chapterContent(state.pathWord, uuid)
-                    }
-                    val restore = if (sameChapter) (progress?.page ?: 0).coerceAtLeast(0) else 0
-                    _ui.update { it.copy(manga = page, restorePage = restore) }
-                    repo.recordHistory(
-                        ShelfItem(ContentKind.COMIC, state.pathWord, title = state.title),
-                        uuid,
-                        page.chapterTitle,
-                        restore,
-                    )
-                } else {
-                    val page = repo.novelVolume(state.pathWord, uuid)
-                    val restore = if (sameChapter) (progress?.page ?: 0).coerceAtLeast(0) else 0
-                    _ui.update { it.copy(novel = page, restorePage = restore) }
-                    repo.recordHistory(
-                        ShelfItem(ContentKind.NOVEL, state.pathWord, title = state.title),
-                        uuid,
-                        page.title,
-                        restore,
-                    )
-                }
+    fun load(uuid: String, restoreProgress: Boolean = true) {
+        chapterJob?.cancel()
+        pageJob?.cancel()
+        pageJob = null
+        saveJob?.cancel()
+        chapterJob = viewModelScope.launch {
+            if (uuid.isBlank()) {
+                _ui.update { it.copy(loading = false, error = "章节不存在") }
+                return@launch
             }
-        }.onFailure { e -> _ui.update { it.copy(error = e.message ?: "加载章节失败") } }
-        _ui.update { it.copy(loading = false) }
-        // 拷贝漫画轻小说跨卷切换时，目录跟随当前卷刷新
-        val cur = _ui.value
-        if (cur.kind == ContentKind.NOVEL && cur.chapters.none { it.uuid == uuid }) {
-            loadChapterList(force = true)
+            val state = _ui.value
+            _ui.update { it.copy(chapterUuid = uuid, loading = true, error = null, pageError = null, manga = null, novel = null, restorePage = 0) }
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val progress = runCatching { repo.readingProgress(state.kind, state.pathWord) }.getOrNull()
+                    val sameChapter = progress?.chapterUuid == uuid
+                    if (state.kind == ContentKind.COMIC) {
+                        // 已下载完成的章节优先走本地图片，无网络也能离线阅读
+                        val local = runCatching { repo.localChapter(state.pathWord, uuid) }.getOrNull()
+                        val page = if (local != null) {
+                            MangaReaderPage(images = local.images, chapterTitle = local.chapterName)
+                        } else {
+                            repo.chapterContent(state.pathWord, uuid)
+                        }
+                        currentCoroutineContext().ensureActive()
+                        val restore = if (restoreProgress && sameChapter) (progress?.page ?: 0).coerceAtLeast(0) else 0
+                        _ui.update { it.copy(manga = page, restorePage = restore) }
+                        repo.recordHistory(
+                            ShelfItem(ContentKind.COMIC, state.pathWord, title = state.title),
+                            uuid,
+                            page.chapterTitle,
+                            restore,
+                        )
+                    } else {
+                        val page = repo.novelVolume(state.pathWord, uuid)
+                        currentCoroutineContext().ensureActive()
+                        val restore = if (restoreProgress && sameChapter) (progress?.page ?: 0).coerceAtLeast(0) else 0
+                        _ui.update { it.copy(novel = page, restorePage = restore) }
+                        repo.recordHistory(
+                            ShelfItem(ContentKind.NOVEL, state.pathWord, title = state.title),
+                            uuid,
+                            page.title,
+                            restore,
+                        )
+                    }
+                }
+            }.onFailure { e ->
+                if (e is CancellationException) throw e
+                _ui.update { if (it.chapterUuid == uuid) it.copy(error = e.message ?: "加载章节失败") else it }
+            }
+            _ui.update { if (it.chapterUuid == uuid) it.copy(loading = false) else it }
+            if (state.kind == ContentKind.NOVEL && _ui.value.chapterUuid == uuid && _ui.value.novel?.nextPageUrl != null) loadMorePages(uuid)
+            // 拷贝漫画轻小说跨卷切换时，目录跟随当前卷刷新
+            val cur = _ui.value
+            if (cur.chapterUuid == uuid && cur.kind == ContentKind.NOVEL && cur.chapters.none { it.uuid == uuid }) {
+                loadChapterList(force = true)
+            }
+        }
+    }
+
+    /** 从当前断点继续加载；请求失败时保留已读内容和页地址，可重试。 */
+    fun retryPages() {
+        val state = _ui.value
+        if (state.pageError != null && state.novel?.nextPageUrl != null) loadMorePages(state.chapterUuid)
+    }
+
+    private fun loadMorePages(uuid: String) {
+        if (pageJob?.isActive == true) return
+        pageJob = viewModelScope.launch {
+            var fetched = 0
+            val visited = mutableSetOf<String>()
+            while (true) {
+                val state = _ui.value
+                if (state.chapterUuid != uuid) return@launch
+                val page = state.novel ?: return@launch
+                val nextUrl = page.nextPageUrl ?: return@launch
+                if (fetched >= MAX_CHAPTER_PAGES || !visited.add(nextUrl)) {
+                    _ui.update { it.copy(pageError = "后续页数量异常，请重试本卷") }
+                    return@launch
+                }
+                _ui.update { it.copy(pageError = null) }
+                val next = try {
+                    withContext(Dispatchers.IO) { repo.novelNextPage(state.pathWord, nextUrl) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _ui.update { if (it.chapterUuid == uuid) it.copy(pageError = "下一页加载失败，请重试") else it }
+                    return@launch
+                }
+                if (next.paragraphs.isEmpty() && next.imageUrls.isEmpty()) {
+                    _ui.update { if (it.chapterUuid == uuid) it.copy(pageError = "下一页没有正文，请重试") else it }
+                    return@launch
+                }
+                val merged = page.copy(
+                    paragraphs = page.paragraphs + next.paragraphs,
+                    imageUrls = page.imageUrls + next.imageUrls,
+                    nextVolumeId = next.nextVolumeId,
+                    nextPageUrl = next.nextPageUrl,
+                    contentTruncated = page.contentTruncated || next.contentTruncated,
+                    truncatedAfter = page.truncatedAfter + next.truncatedAfter.map { page.paragraphs.size + it },
+                )
+                _ui.update { if (it.chapterUuid == uuid) it.copy(novel = merged) else it }
+                fetched++
+            }
         }
     }
 
@@ -155,5 +221,10 @@ class ReaderViewModel @Inject constructor(
 
     fun updateSettings(transform: (ReaderSettings) -> ReaderSettings) = viewModelScope.launch {
         runCatching { settingsStore.update(transform) }
+    }
+
+    private companion object {
+        /** 单章最多追加载入的后续页数，防止异常页面导致死循环 */
+        const val MAX_CHAPTER_PAGES = 60
     }
 }

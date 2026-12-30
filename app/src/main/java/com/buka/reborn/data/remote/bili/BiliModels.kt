@@ -56,6 +56,10 @@ data class BiliChapterPage(
     val imageUrls: List<String>,
     val prevUrl: String = "",
     val nextUrl: String = "",
+    /** 同一章节的下一页地址（/novel/{aid}/{cid}_{page}.html），无更多页时为空 */
+    val nextPageUrl: String = "",
+    /** 书源返回的正文以“內容加載失敗”截断 */
+    val contentTruncated: Boolean = false,
 )
 
 /** 章评列表（/comment/php/api.php?action=get_list） */

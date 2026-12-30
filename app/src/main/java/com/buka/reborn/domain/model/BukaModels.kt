@@ -126,6 +126,12 @@ data class NovelTextPage(
     val imageUrls: List<String> = emptyList(),
     val prevVolumeId: String? = null,
     val nextVolumeId: String? = null,
+    /** 非空表示该章节还有后续页待加载（哔哩轻小说长章节分页） */
+    val nextPageUrl: String? = null,
+    /** 书源至少有一页返回了截断正文 */
+    val contentTruncated: Boolean = false,
+    /** 正文在这些段落之后被书源截断，用于在缺口处提示读者 */
+    val truncatedAfter: Set<Int> = emptySet(),
 )
 
 enum class CommentSort(val label: String) {
