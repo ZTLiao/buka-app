@@ -138,9 +138,7 @@ fun ReaderRoute(
     }
 
     // 关闭菜单时一并收起设置面板
-    LaunchedEffect(menuVisible, ui.chapterUuid) {
-        if (!menuVisible || ui.loading) settingVisible = false
-    }
+    LaunchedEffect(menuVisible) { if (!menuVisible) settingVisible = false }
 
     // 阅读进度保存（VM 内做了 400ms 防抖）
     LaunchedEffect(pageIndex, pageCount, ui.chapterUuid, ui.loading, restoredFor) {
@@ -381,19 +379,13 @@ fun ReaderRoute(
         }
 
         if (menuVisible) {
-            // 菜单覆盖了阅读器的手势层，正文区域需要单独接收点击以收起菜单。
-            Box(
-                Modifier.fillMaxSize().clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { menuVisible = false },
-            )
             ReaderMenu(
                 ui = ui,
                 pageIndex = pageIndex,
                 pageCount = pageCount,
                 onBack = onBack,
                 onToggleSetting = { settingVisible = !settingVisible },
+                onDismiss = { menuVisible = false },
                 onShowRegionTips = { showRegionTips = true },
                 onJumpPage = { idx ->
                     if (isNovel) {
@@ -787,6 +779,7 @@ private fun ReaderMenu(
     pageCount: Int,
     onBack: () -> Unit,
     onToggleSetting: () -> Unit,
+    onDismiss: () -> Unit,
     onShowRegionTips: () -> Unit,
     onJumpPage: (Int) -> Unit,
     onPrev: () -> Unit,
@@ -867,7 +860,13 @@ private fun ReaderMenu(
                     )
                 }
             }
-            Spacer(Modifier.weight(1f))
+            Spacer(
+                Modifier.weight(1f).fillMaxWidth().clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+            )
             Column(
                 Modifier
                     .fillMaxWidth()
