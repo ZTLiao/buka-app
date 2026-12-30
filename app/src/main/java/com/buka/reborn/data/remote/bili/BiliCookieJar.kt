@@ -61,6 +61,11 @@ class BiliCookieJar : CookieJar {
         }
     }
 
+    fun nightValue(): String =
+        synchronized(store) {
+            store[BiliNovelClient.BASE.toHttpUrl().host].orEmpty().firstOrNull { it.name == "night" }?.value ?: "none"
+        }
+
     fun clear() {
         synchronized(store) { store.clear() }
         seedNightCookie()

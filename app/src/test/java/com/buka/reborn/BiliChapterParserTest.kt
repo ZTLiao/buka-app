@@ -103,6 +103,27 @@ class BiliChapterParserTest {
     }
 
     @Test
+    fun extractsLazyLoadedIllustrationImagesRegardlessOfAttributeOrder() {
+        val html = """
+            <script>var ReadParams={chapterid:'350527',chaptername:'插圖',url_next:'/novel/5600/350528.html'}</script>
+            <div id="acontent" class="contente"><p></p>
+            <img src="/images/sloading.svg" data-src="https://img3.readpai.com/5/5600/350527/334828.jpeg" class="imagecontent lazyload">
+            <img class="imagecontent lazyload" data-src="https://img3.readpai.com/5/5600/350527/334829.jpeg" src="/images/sloading.svg">
+            <img src="/images/sloading.svg" alt="占位">
+            </div>
+        """.trimIndent()
+        val page = BiliNovelParser.parseChapter(html)
+        assertEquals(
+            listOf(
+                "https://img3.readpai.com/5/5600/350527/334828.jpeg",
+                "https://img3.readpai.com/5/5600/350527/334829.jpeg",
+            ),
+            page.imageUrls,
+        )
+        assertEquals("", page.nextPageUrl)
+    }
+
+    @Test
     fun cookieJarSeedsNightCookieForFullChapterContent() {
         val jar = BiliCookieJar()
         val url = (BiliNovelClient.BASE + "/novel/1/225496.html").toHttpUrl()

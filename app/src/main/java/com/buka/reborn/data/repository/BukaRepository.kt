@@ -1,6 +1,7 @@
 package com.buka.reborn.data.repository
 
 import android.content.Context
+import android.util.Log
 import androidx.core.content.ContextCompat
 import com.buka.reborn.data.local.BukaDao
 import com.buka.reborn.data.local.DownloadEntity
@@ -599,6 +600,13 @@ class BukaRepository @Inject constructor(
     private suspend fun fetchBiliNovelPage(aid: String, url: String, first: Boolean): NovelTextPage {
         val html = bili.fetchHtml(url, referer = biliUrl("/novel/$aid/catalog"))
         val page = BiliNovelParser.parseChapter(html)
+        Log.d(
+            "BiliNovel",
+            "parse url=$url htmlLen=${html.length} chapterId=${page.chapterId} " +
+                "title=${page.title} paragraphs=${page.paragraphs.size} images=${page.imageUrls.size} " +
+                "truncated=${page.contentTruncated} nextPage=${page.nextPageUrl} " +
+                "firstPara=${page.paragraphs.firstOrNull()?.take(40)}",
+        )
         if (page.chapterId.isBlank() || (page.paragraphs.isEmpty() && page.imageUrls.isEmpty())) {
             throw IllegalStateException("书源没有返回有效正文，请重试")
         }

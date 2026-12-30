@@ -1,5 +1,6 @@
 package com.buka.reborn.data.remote.bili
 
+import android.util.Log
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -25,6 +26,9 @@ import javax.inject.Singleton
  *
  * 复刻逆向项目（bili-lightnovel-re / docs/03-免登录资源接口.md）实测指纹：
  *  - UA 必须是字面量 "Chrome (Android)"（WebView 原样下发）
+ *  - 必须显式携带 Accept 头：OkHttp 默认不发送 Accept，源站据此将章节正文截断到约 500 字
+ *    并追加「（內容加載失敗！請刷新或更換瀏覽器）」，且不带广告块；补齐 Accept 后恢复完整正文
+ *  - night Cookie 由 darkmode.js 写入，缺失时同样会触发正文截断
  *  - 全局单线程顺序、最小请求间隔 ≥ 1s，避免触发 Cloudflare challenge / 搜索验证码
  *  - 首次先 GET 任一 200 页面拿 cf_clearance Cookie，AJAX 复用同一 CookieJar
  *  - 正文图床 telegra.ph 带 Referer
@@ -60,6 +64,7 @@ class BiliNovelClient @Inject constructor() {
         Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
+            .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
             .header("Accept-Language", "zh-CN,zh;q=0.9")
             .apply { referer?.let { header("Referer", it) } }
             .get()
@@ -79,6 +84,11 @@ class BiliNovelClient @Inject constructor() {
                 if (!resp.isSuccessful) throw BiliException(resp.code, "HTTP ${resp.code}")
                 val body = resp.body?.bytes() ?: throw BiliException(-1, "empty body")
                 last = String(body, Charsets.UTF_8)
+                Log.d(
+                    TAG,
+                    "fetchHtml attempt=$attempt url=$url bytes=${body.size} " +
+                        "truncated=${isTruncated(last)} night=${cookieJar.nightValue()}",
+                )
             }
             if (!isTruncated(last)) return last
             if (attempt < MAX_TRUNCATED_RETRIES - 1) cookieJar.rotateNightCookie()
@@ -203,6 +213,7 @@ class BiliNovelClient @Inject constructor() {
     companion object {
         const val BASE = "https://www.bilinovel.net"
         const val USER_AGENT = "Chrome (Android)"
+        private const val TAG = "BiliNovel"
         private const val MIN_INTERVAL_MS = 1000L
         private const val MAX_TRUNCATED_RETRIES = 3
     }

@@ -3,6 +3,16 @@
 本项目的所有重要变更都会记录在此。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.2.3] - 2026-12-30
+
+真机联调后再次修复哔哩轻小说每话正文缺失与插图页空白问题。
+
+### 修复
+
+- **正文截断根因**：源站要求请求显式携带 `Accept` 头，OkHttp 默认不发送该头，导致每话正文被截断到约 500 字并追加「內容加載失敗」，轮换 `night` Cookie 与「重新获取本卷」均无效；现补齐 `Accept: text/html,…`，真机实测第 1 话由 16+22 段恢复为 106+43 段，第 2 话为 87+55 段，连续翻章无截断
+- **插图页空白**：懒加载插图 `<img src="占位SVG" data-src="真图" class="imagecontent lazyload">` 属性顺序不固定，原正则要求 `class` 在 `src` 前且只取 `src`；改为按标签解析属性并优先 `data-src`，排除占位图
+- **插图 403**：图床 `img3.readpai.com` 校验 `Referer`，阅读器加载轻小说正文插图时补齐 `Referer: https://www.bilinovel.net/` 与 UA，真机实测 23 张插图正常显示
+
 ## [1.2.2] - 2026-12-30
 
 本次修复哔哩轻小说来源每话正文缺失的问题（逆向 `0k7t7iag.js` 阅读规则与站点会话 Cookie）。

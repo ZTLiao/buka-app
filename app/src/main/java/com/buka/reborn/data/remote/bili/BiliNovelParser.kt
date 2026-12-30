@@ -252,8 +252,12 @@ object BiliNovelParser {
         "<p\\b([^>]*)>(.*?)</p>",
         Pattern.DOTALL or Pattern.CASE_INSENSITIVE,
     )
-    private val CONTENT_IMG = Pattern.compile(
-        "<img[^>]+class=\"[^\"]*imagecontent[^\"]*\"[^>]*src=\"([^\"]+)\"",
+    private val IMG_TAG = Pattern.compile(
+        "<img\\b([^>]*)>",
+        Pattern.CASE_INSENSITIVE,
+    )
+    private val IMG_ATTR = Pattern.compile(
+        "([a-zA-Z0-9_:-]+)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')",
     )
     private val READ_PARAMS = Pattern.compile(
         "ReadParams\\s*=\\s*\\{([^}]*)\\}",
@@ -304,9 +308,9 @@ object BiliNovelParser {
         val content = extractAContent(html)
         if (content.isNotEmpty()) {
             contentTruncated = content.contains("內容加載失敗") || content.contains("内容加载失败")
-            // 先取图床
-            val im = CONTENT_IMG.matcher(content)
-            while (im.find()) images.add(absUrl(im.group(1) ?: ""))
+            // 先取图床：站点懒加载图片为 src=占位SVG ... data-src=真图 ... class="imagecontent lazyload"，
+            // 属性顺序不固定，必须按标签整体解析并优先取 data-src
+            extractContentImages(content, images)
             // 同一页也可能同时含插图和正文，不能因为有图片而丢弃文本
             val rulesApplied = html.contains("JIEQI_READER_RULES_BEGIN") ||
                 html.contains("0k7t7iag.js") || content.contains("data-k")
@@ -337,6 +341,26 @@ object BiliNovelParser {
             nextPageUrl = nextPageUrl,
             contentTruncated = contentTruncated,
         )
+    }
+
+    /** 提取 #acontent 内正文插图，跳过懒加载占位图 */
+    private fun extractContentImages(content: String, out: MutableList<String>) {
+        val tag = IMG_TAG.matcher(content)
+        while (tag.find()) {
+            val attrs = tag.group(1).orEmpty()
+            val map = HashMap<String, String>(8)
+            val am = IMG_ATTR.matcher(attrs)
+            while (am.find()) {
+                map[am.group(1).lowercase(Locale.ROOT)] = am.group(2) ?: am.group(3).orEmpty()
+            }
+            val cls = map["class"].orEmpty()
+            val real = map["data-src"] ?: map["data-original"] ?: map["src"] ?: ""
+            if (real.isBlank()) continue
+            if (!cls.contains("imagecontent") && map["data-src"] == null) continue
+            val url = absUrl(real)
+            if (url.contains("sloading.svg") || url.contains("loading.svg") || url.startsWith("data:image")) continue
+            out.add(url)
+        }
     }
 
     /**

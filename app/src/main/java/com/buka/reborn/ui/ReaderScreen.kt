@@ -708,11 +708,7 @@ private fun NovelReaderContent(
             item {
                 novel.imageUrls.forEach { url ->
                     AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(url)
-                            .placeholder(R.drawable.l1001)
-                            .error(R.drawable.cbg)
-                            .build(),
+                        model = novelImageRequest(LocalContext.current, url),
                         contentDescription = null,
                         contentScale = ContentScale.FillWidth,
                         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -1116,6 +1112,20 @@ private fun ReaderSlider(
         )
     }
 }
+
+/** 哔哩轻小说插图图床要求 Referer，否则 Cloudflare 返回 403 */
+private fun novelImageRequest(context: android.content.Context, url: String): ImageRequest =
+    ImageRequest.Builder(context)
+        .data(url)
+        .apply {
+            if (url.contains("bilinovel.net") || url.contains("readpai.com")) {
+                addHeader("Referer", "https://www.bilinovel.net/")
+                addHeader("User-Agent", "Chrome (Android)")
+            }
+        }
+        .placeholder(R.drawable.l1001)
+        .error(R.drawable.cbg)
+        .build()
 
 @Composable
 private fun Chip(label: String, active: Boolean, onClick: () -> Unit) {
