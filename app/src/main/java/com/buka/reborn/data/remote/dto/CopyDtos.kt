@@ -103,7 +103,7 @@ data class ChapterDto(
     val prev: String? = null,
     val next: String? = null,
     val type: Int? = null,
-    val words: List<String>? = null,
+    val words: List<Int>? = null,
     val contents: List<JsonElement>? = null,
     val datetime_updated: String? = null,
 )

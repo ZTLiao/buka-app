@@ -80,8 +80,8 @@ fun ReaderRoute(
     // 漫画：横向翻页（含末页“本话已完”卡片）
     val hasComic = !isNovel && images.isNotEmpty()
     val endCardCount = if (hasComic) 1 else 0
-    val pager = rememberPagerState(initialPage = 0, pageCount = { (images.size + endCardCount).coerceAtLeast(1) })
-    val vertScroll = rememberScrollState()
+    val pager = key(ui.chapterUuid) { rememberPagerState(initialPage = 0, pageCount = { (images.size + endCardCount).coerceAtLeast(1) }) }
+    val vertScroll = key(ui.chapterUuid) { rememberScrollState() }
     // 换章使用独立的列表状态，避免旧卷的底部偏移套用到新卷
     val novelList = key(ui.chapterUuid) { rememberLazyListState() }
     val paragraphs = ui.novel?.paragraphs.orEmpty()
@@ -138,7 +138,9 @@ fun ReaderRoute(
     }
 
     // 关闭菜单时一并收起设置面板
-    LaunchedEffect(menuVisible) { if (!menuVisible) settingVisible = false }
+    LaunchedEffect(menuVisible, ui.chapterUuid) {
+        if (!menuVisible || ui.loading) settingVisible = false
+    }
 
     // 阅读进度保存（VM 内做了 400ms 防抖）
     LaunchedEffect(pageIndex, pageCount, ui.chapterUuid, ui.loading, restoredFor) {
@@ -215,8 +217,14 @@ fun ReaderRoute(
     val nextChapterId: String? = (if (isNovel && ui.novel?.nextPageUrl != null) null else if (isNovel) ui.novel?.nextVolumeId else ui.manga?.nextUuid)
         ?.takeIf { it.isNotBlank() }
         ?: if ((!isNovel || ui.novel?.nextPageUrl == null) && curIdx >= 0 && curIdx < chapterIds.lastIndex) chapterIds[curIdx + 1] else null
-    val onPrevChapter: () -> Unit = { prevChapterId?.let { vm.load(it, restoreProgress = false) }; Unit }
-    val onNextChapter: () -> Unit = { nextChapterId?.let { vm.load(it, restoreProgress = false) }; Unit }
+    val onPrevChapter: () -> Unit = {
+        prevChapterId?.let { menuVisible = false; vm.load(it, restoreProgress = false) }
+        Unit
+    }
+    val onNextChapter: () -> Unit = {
+        nextChapterId?.let { menuVisible = false; vm.load(it, restoreProgress = false) }
+        Unit
+    }
 
     Box(
         Modifier
@@ -373,6 +381,13 @@ fun ReaderRoute(
         }
 
         if (menuVisible) {
+            // 菜单覆盖了阅读器的手势层，正文区域需要单独接收点击以收起菜单。
+            Box(
+                Modifier.fillMaxSize().clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { menuVisible = false },
+            )
             ReaderMenu(
                 ui = ui,
                 pageIndex = pageIndex,

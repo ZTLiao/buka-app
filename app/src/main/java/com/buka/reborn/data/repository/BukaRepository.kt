@@ -569,7 +569,7 @@ class BukaRepository @Inject constructor(
             validate = { dto -> !dto.chapter?.contents.isNullOrEmpty() },
         ) { it.chapterContent2(pathWord, chapterUuid) }
         return MangaReaderPage(
-            images = result.chapter?.contents.orEmpty().mapNotNull { it.asUrl() },
+            images = orderedComicImages(result.chapter),
             prevUuid = result.prev,
             nextUuid = result.next,
             chapterTitle = result.chapter?.name.orEmpty(),
@@ -1228,7 +1228,17 @@ class BukaRepository @Inject constructor(
         val key = "$pathWord:$volumeId"
         copyVolumeCache[key]?.let { return it }
         val dto = api.request { it.bookVolumeContent(pathWord, volumeId) }
-        val volume = dto.volume ?: VolumeDto(id = volumeId)
+        val source = dto.volume ?: VolumeDto(id = volumeId)
+        // 部分节点将卷内条目置于 results.contents，并把 TXT 地址放在 results 顶层。
+        val volume = source.copy(
+            id = source.id?.takeIf { it.isNotBlank() } ?: volumeId,
+            contents = source.contents?.takeIf { it.isNotEmpty() } ?: dto.contents.orEmpty().mapNotNull { element ->
+                runCatching { com.buka.reborn.data.remote.protocol.CopyNodeManager.COPY_JSON
+                    .decodeFromJsonElement(VolumeContentItemDto.serializer(), element) }.getOrNull()
+            },
+            txt_addr = source.txt_addr?.takeIf { it.isNotBlank() } ?: dto.txt_addr,
+            txt_encoding = source.txt_encoding?.takeIf { it.isNotBlank() } ?: dto.txt_encoding,
+        )
         copyVolumeCache[key] = volume
         return volume
     }
@@ -1258,10 +1268,10 @@ class BukaRepository @Inject constructor(
     private suspend fun copyNovelChapter(pathWord: String, chapterUuid: String): NovelTextPage {
         val volumeId = chapterUuid.substringBefore(':')
         val index = chapterUuid.substringAfter(':', "").toIntOrNull()
-            ?: throw IllegalStateException("章节不存在")
+            ?: if (chapterUuid == volumeId) 0 else throw IllegalStateException("章节不存在")
         val volume = copyVolume(pathWord, volumeId)
         val contents = volume.contents.orEmpty()
-        val item = contents.getOrNull(index) ?: throw IllegalStateException("章节不存在")
+        val item = contents.getOrNull(index) ?: throw IllegalStateException("该卷暂无可阅读章节")
         val title = item.name.orEmpty().trim().ifBlank { "第${index + 1}节" }
         val prevId = copyNovelNeighbor(pathWord, volumeId, index, -1)
         val nextId = copyNovelNeighbor(pathWord, volumeId, index, 1)
@@ -1297,7 +1307,8 @@ class BukaRepository @Inject constructor(
         val lines = copyVolumeLines(volume)
         if (lines.isEmpty()) return emptyList()
         val total = lines.size
-        val start = ((item.start_lines ?: 1) - 1).coerceIn(0, total)
+        // 拷贝漫画的 start_lines/end_lines 为从 0 起的 [start, end) 行号。
+        val start = (item.start_lines ?: 0).coerceIn(0, total)
         val end = (item.end_lines ?: total).coerceIn(start, total)
         val out = ArrayList<String>()
         var titleChecked = false
@@ -1317,7 +1328,13 @@ class BukaRepository @Inject constructor(
         val txtAddr = volume.txt_addr.orEmpty()
         if (txtAddr.isBlank()) return emptyList()
         copyVolumeTxtCache[txtAddr]?.let { return it }
-        val bytes = api.fetchBytes(txtAddr)
+        val url = when {
+            txtAddr.startsWith("http://") || txtAddr.startsWith("https://") -> txtAddr
+            txtAddr.startsWith("//") -> "https:$txtAddr"
+            txtAddr.startsWith("/") -> "https://${api.currentHost}$txtAddr"
+            else -> "https://${api.currentHost}/$txtAddr"
+        }
+        val bytes = api.fetchBytes(url)
         val encoding = volume.txt_encoding?.takeIf { it.isNotBlank() } ?: "UTF-8"
         val decoded = runCatching { String(bytes, Charset.forName(encoding)) }.getOrNull()
         val text = if (decoded == null || (encoding != "UTF-8" && decoded.contains('\uFFFD'))) {
@@ -1473,6 +1490,16 @@ private fun ChapterDto.toChapter(groupPath: String): ChapterItem = ChapterItem(
     size = size ?: 0,
     groupPathWord = groupPath,
 )
+
+/** chapter2 的 contents 是乱序图片，words[i] 是对应图片的阅读序号。 */
+internal fun orderedComicImages(chapter: ChapterDto?): List<String> {
+    val contents = chapter?.contents.orEmpty()
+    val words = chapter?.words.orEmpty()
+    return contents.mapIndexedNotNull { index, element ->
+        element.asUrl()?.let { url -> Triple(words.getOrNull(index) ?: index, index, url) }
+    }.sortedWith(compareBy<Triple<Int, Int, String>> { it.first }.thenBy { it.second })
+        .map { it.third }
+}
 
 private fun JsonElement?.userName(): String = when (this) {
     is JsonObject -> (this["nickname"] as? JsonPrimitive)?.content

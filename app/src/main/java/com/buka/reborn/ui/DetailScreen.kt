@@ -175,7 +175,7 @@ fun DetailRoute(
                     val firstChapterUuid = ui.chapters.firstOrNull()?.uuid
                         ?: detail.groups.firstOrNull()?.let { g -> ui.volumeChapters[g.pathWord]?.firstOrNull()?.uuid }
                     val readTargetUuid = ui.readChapterUuid.takeIf { u ->
-                        u.isNotBlank() && (ui.chapters.isEmpty() || ui.chapters.any { it.uuid == u })
+                        u.isNotBlank() && (ui.lazyNovelVolumes || ui.chapters.isEmpty() || ui.chapters.any { it.uuid == u })
                     } ?: firstChapterUuid
                     LazyColumn(
                         state = listState,
